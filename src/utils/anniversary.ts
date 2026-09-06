@@ -6,6 +6,7 @@ export const anniversaryKindLabels: Record<AnniversaryKind, string> = {
   birthday: '生日',
   first_met: '初见',
   custom: '自定义',
+  day_counter: '日子计数',
 }
 
 const parseLocalDate = (value: string) => {
@@ -67,6 +68,23 @@ export const getAnniversaryStatus = (item: Anniversary) => {
   return `已过去 ${Math.abs(days)} 天`
 }
 
+export const getDayCounterDays = (item: Pick<Anniversary, 'date'>, today = startOfToday()) => {
+  const startDate = parseLocalDate(item.date)
+  const startUtc = Date.UTC(startDate.getFullYear(), startDate.getMonth(), startDate.getDate())
+  const todayUtc = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())
+  return Math.max(0, Math.floor((todayUtc - startUtc) / 86400000) + 1)
+}
+
+export const getDayCounterStatus = (item: Pick<Anniversary, 'date'>) => {
+  const days = getDayCounterDays(item)
+  return days > 0 ? `已记录 ${days} 天` : '还未开始'
+}
+
+export const formatDayCounterStartDate = (item: Pick<Anniversary, 'date'>) => {
+  const date = parseLocalDate(item.date)
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`
+}
+
 export const formatAnniversaryDate = (item: Anniversary) => {
   if (item.calendarType === 'lunar' && item.lunarYear && item.lunarMonth && item.lunarDay) {
     const month = item.isLeapMonth ? -item.lunarMonth : item.lunarMonth
@@ -80,6 +98,12 @@ export const formatAnniversaryDate = (item: Anniversary) => {
 }
 
 export const sortAnniversaries = (items: Anniversary[]) => [...items].sort((a, b) => {
+  const aCounter = a.kind === 'day_counter'
+  const bCounter = b.kind === 'day_counter'
+  if (aCounter || bCounter) {
+    if (aCounter && bCounter) return b.date.localeCompare(a.date)
+    return aCounter ? -1 : 1
+  }
   const aDays = getDaysUntil(a)
   const bDays = getDaysUntil(b)
   const aArchived = a.repeat === 'once' && aDays < 0

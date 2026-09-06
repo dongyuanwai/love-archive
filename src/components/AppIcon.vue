@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-export type AppIconName = 'heart' | 'hug' | 'comment' | 'lock' | 'chevron' | 'calendar' | 'trend' | 'link' | 'plus' | 'more' | 'shield' | 'feedback' | 'document' | 'notification' | 'edit' | 'trash'
+export type AppIconName = 'heart' | 'hug' | 'comment' | 'lock' | 'chevron' | 'calendar' | 'trend' | 'link' | 'plus' | 'more' | 'shield' | 'feedback' | 'document' | 'notification' | 'edit' | 'trash' | 'share' | 'counter'
 
 defineOptions({
   options: {
@@ -37,6 +37,8 @@ const types: Record<AppIconName, string> = {
   notification: 'notification',
   edit: 'compose',
   trash: 'trash',
+  share: 'redo',
+  counter: 'loop',
 }
 
 const type = computed(() => props.name === 'heart' && props.filled ? 'heart-filled' : types[props.name])

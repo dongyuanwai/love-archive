@@ -10,6 +10,10 @@ import {
   getTogetherDayDuration,
 } from '@/utils/together-day'
 
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
+
 const store = useArchiveStore()
 const date = ref(todayString())
 const hasSavedDate = ref(false)

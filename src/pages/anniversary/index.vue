@@ -5,18 +5,31 @@ import AppIcon from '@/components/AppIcon.vue'
 import { useAnniversaryStore } from '@/stores/anniversary'
 import { useArchiveStore } from '@/stores/archive'
 import type { Anniversary } from '@/types/domain'
-import { anniversaryKindLabels, formatAnniversaryDate, getAnniversaryStatus } from '@/utils/anniversary'
+import {
+  anniversaryKindLabels,
+  formatAnniversaryDate,
+  formatDayCounterStartDate,
+  getAnniversaryStatus,
+} from '@/utils/anniversary'
 import { syncTabBarSelection } from '@/utils/tab-bar'
+import { useAppShare } from '@/utils/share'
 import {
   formatTogetherDayDate,
   getTogetherDayDuration,
 } from '@/utils/together-day'
 
+useAppShare()
+
 const archiveStore = useArchiveStore()
 const anniversaryStore = useAnniversaryStore()
 
-const upcomingItems = computed(() => anniversaryStore.sortedItems.filter((item) => item.archived !== true))
-const archivedItems = computed(() => anniversaryStore.sortedItems.filter((item) => item.archived === true))
+const dayCounterItems = computed(() => anniversaryStore.sortedItems.flatMap((item) => {
+  if (item.kind !== 'day_counter') return []
+  const duration = getTogetherDayDuration(item.date)
+  return duration ? [{ item, duration }] : []
+}))
+const upcomingItems = computed(() => anniversaryStore.sortedItems.filter((item) => item.kind !== 'day_counter' && item.archived !== true))
+const archivedItems = computed(() => anniversaryStore.sortedItems.filter((item) => item.kind !== 'day_counter' && item.archived === true))
 const togetherDay = computed(() => archiveStore.activeRelationship?.togetherSince || '')
 const togetherDuration = computed(() =>
   togetherDay.value ? getTogetherDayDuration(togetherDay.value) : null)
@@ -41,7 +54,7 @@ const kindClass = (item: Anniversary) => `date-card__icon--${item.kind.replace('
       <view>
         <text class="eyebrow">OUR SPECIAL DAYS</text>
         <text class="anniversary-head__title">把重要的日子，认真记住</text>
-        <text class="anniversary-head__desc">纪念相遇与相爱，也收藏生日和只属于你们的小日子。</text>
+        <text class="anniversary-head__desc">纪念相遇与相爱，也记录那些想一直数下去的日子。</text>
       </view>
       <view class="head-add" role="button" aria-label="添加重要日子" hover-class="tap-hover" @tap="goCreate">
         <AppIcon name="plus" :size="23" />
@@ -97,58 +110,89 @@ const kindClass = (item: Anniversary) => `date-card__icon--${item.kind.replace('
       </view>
     </view>
 
-    <template v-else-if="upcomingItems.length">
-      <view class="list-heading">
-        <text class="section-title">即将到来</text>
-        <text>{{ upcomingItems.length }} 个重要日子</text>
-      </view>
-      <view class="date-list">
-        <view v-for="item in upcomingItems" :key="item.id" class="date-card card" @tap="goEdit(item.id)">
-          <view class="date-card__icon" :class="kindClass(item)">
-            <AppIcon :name="item.kind === 'relationship' ? 'heart' : 'calendar'" :size="23" :filled="item.kind === 'relationship'" />
-          </view>
-          <view class="date-card__copy">
-            <view class="date-card__title-row">
-              <text class="date-card__title">{{ item.title }}</text>
-              <text class="date-card__countdown">{{ getAnniversaryStatus(item) }}</text>
+    <template v-else>
+      <template v-if="dayCounterItems.length">
+        <view class="list-heading counter-heading">
+          <text class="section-title">正在记录</text>
+          <text>{{ dayCounterItems.length }} 个日子计数</text>
+        </view>
+        <view class="date-list counter-list">
+          <view v-for="counter in dayCounterItems" :key="counter.item.id" class="date-card counter-card card" hover-class="tap-hover" @tap="goEdit(counter.item.id)">
+            <view class="date-card__icon date-card__icon--day-counter"><AppIcon name="counter" :size="24" /></view>
+            <view class="date-card__copy">
+              <text class="date-card__title">{{ counter.item.title }}</text>
+              <text class="date-card__meta">从 {{ formatDayCounterStartDate(counter.item) }} 开始</text>
+              <view class="counter-card__summary" :aria-label="`这是第 ${counter.duration.totalDays} 天`">
+                <text class="counter-card__total">这是第 {{ counter.duration.totalDays }} 天</text>
+                <view class="counter-card__days">
+                  <template v-if="counter.duration.years > 0">
+                    <text class="counter-card__days-value">{{ counter.duration.years }}</text><text class="counter-card__days-label">年</text>
+                  </template>
+                  <template v-if="counter.duration.months > 0">
+                    <text class="counter-card__days-value">{{ counter.duration.months }}</text><text class="counter-card__days-label">月</text>
+                  </template>
+                  <text class="counter-card__days-value">{{ counter.duration.days }}</text><text class="counter-card__days-label">天</text>
+                </view>
+              </view>
             </view>
-            <text class="date-card__meta">{{ anniversaryKindLabels[item.kind] }} · {{ formatAnniversaryDate(item) }}</text>
-            <text v-if="item.note" class="date-card__note">{{ item.note }}</text>
-            <view class="date-card__visibility">
-              <AppIcon :name="item.visibility === 'private' ? 'lock' : 'heart'" :size="14" />
-              <text>{{ item.visibility === 'private' ? '仅自己可见' : '双方可见' }}</text>
-            </view>
+            <AppIcon name="chevron" :size="17" color="#aa9690" />
           </view>
-          <AppIcon name="chevron" :size="17" color="#aa9690" />
+        </view>
+      </template>
+
+      <template v-if="upcomingItems.length">
+        <view class="list-heading" :class="{ 'list-heading--separated': dayCounterItems.length }">
+          <text class="section-title">即将到来</text>
+          <text>{{ upcomingItems.length }} 个重要日子</text>
+        </view>
+        <view class="date-list">
+          <view v-for="item in upcomingItems" :key="item.id" class="date-card card" hover-class="tap-hover" @tap="goEdit(item.id)">
+            <view class="date-card__icon" :class="kindClass(item)">
+              <AppIcon :name="item.kind === 'relationship' ? 'heart' : 'calendar'" :size="23" :filled="item.kind === 'relationship'" />
+            </view>
+            <view class="date-card__copy">
+              <view class="date-card__title-row">
+                <text class="date-card__title">{{ item.title }}</text>
+                <text class="date-card__countdown">{{ getAnniversaryStatus(item) }}</text>
+              </view>
+              <text class="date-card__meta">{{ anniversaryKindLabels[item.kind] }} · {{ formatAnniversaryDate(item) }}</text>
+              <text v-if="item.note" class="date-card__note">{{ item.note }}</text>
+              <view class="date-card__visibility">
+                <AppIcon :name="item.visibility === 'private' ? 'lock' : 'heart'" :size="14" />
+                <text>{{ item.visibility === 'private' ? '仅自己可见' : '双方可见' }}</text>
+              </view>
+            </view>
+            <AppIcon name="chevron" :size="17" color="#aa9690" />
+          </view>
+        </view>
+      </template>
+
+      <view v-if="!dayCounterItems.length && !upcomingItems.length" class="empty-state card anniversary-empty">
+        <view class="anniversary-empty__icon"><AppIcon name="calendar" :size="31" /></view>
+        <text class="empty-state__title">还没有收藏重要日子</text>
+        <text class="empty-state__desc">可以从纪念日、生日或日子计数开始。</text>
+        <view class="empty-add" role="button" hover-class="tap-hover" @tap="goCreate">
+          <AppIcon name="plus" :size="18" />
+          <text>添加第一个日子</text>
         </view>
       </view>
-    </template>
 
-    <view v-else class="empty-state card anniversary-empty">
-      <view class="anniversary-empty__icon"><AppIcon name="calendar" :size="31" /></view>
-      <text class="empty-state__title">还没有收藏重要日子</text>
-      <text class="empty-state__desc">可以从纪念日、生日或第一次见面的日子开始。</text>
-      <view class="empty-add" role="button" hover-class="tap-hover" @tap="goCreate">
-        <AppIcon name="plus" :size="18" />
-        <text>添加第一个日子</text>
-      </view>
-    </view>
-
-    <template v-if="archivedItems.length">
-      <view class="list-heading list-heading--archived">
-        <text class="section-title">往日收藏</text>
-        <text>仅一次的过去日期</text>
-      </view>
-      <view class="date-list date-list--archived">
-        <view v-for="item in archivedItems" :key="item.id" class="date-card card" @tap="goEdit(item.id)">
-          <view class="date-card__icon" :class="kindClass(item)"><AppIcon name="calendar" :size="22" /></view>
-          <view class="date-card__copy">
-            <view class="date-card__title-row"><text class="date-card__title">{{ item.title }}</text><text class="date-card__countdown">{{ getAnniversaryStatus(item) }}</text></view>
-            <text class="date-card__meta">{{ anniversaryKindLabels[item.kind] }} · {{ formatAnniversaryDate(item) }}</text>
-          </view>
-          <AppIcon name="chevron" :size="17" color="#aa9690" />
+      <template v-if="archivedItems.length">
+        <view class="list-heading list-heading--archived">
+          <text class="section-title">往日收藏</text>
+          <text>仅一次的过去日期</text>
         </view>
-      </view>
+        <view class="date-list date-list--archived">
+          <view v-for="item in archivedItems" :key="item.id" class="date-card card" hover-class="tap-hover" @tap="goEdit(item.id)">
+            <view class="date-card__icon" :class="kindClass(item)"><AppIcon name="calendar" :size="22" /></view>
+            <view class="date-card__copy">
+              <view class="date-card__title-row"><text class="date-card__title">{{ item.title }}</text><text class="date-card__countdown">{{ getAnniversaryStatus(item) }}</text></view>
+              <text class="date-card__meta">{{ anniversaryKindLabels[item.kind] }} · {{ formatAnniversaryDate(item) }}</text>
+            </view>
+            <AppIcon name="chevron" :size="17" color="#aa9690" />
+          </view>
+        </view>
+      </template>
     </template>
   </view>
 </template>
@@ -175,6 +219,7 @@ const kindClass = (item: Anniversary) => `date-card__icon--${item.kind.replace('
 .list-heading { display: flex; min-height: 70rpx; align-items: center; justify-content: space-between; }
 .list-heading .section-title { margin: 0; font-size: 32rpx; }
 .list-heading > text:last-child { color: #92827d; font-size: 21rpx; }
+.list-heading--separated { margin-top: 42rpx; }
 .list-heading--archived { margin-top: 42rpx; }
 .date-list { display: grid; gap: 20rpx; margin-top: 18rpx; }
 .date-card { display: flex; min-height: 164rpx; padding: 25rpx 23rpx; align-items: center; }
@@ -182,10 +227,17 @@ const kindClass = (item: Anniversary) => `date-card__icon--${item.kind.replace('
 .date-card__icon--birthday { background: #fff0cd; color: #a87336; }
 .date-card__icon--first-met { background: #e8f1f7; color: #607f98; }
 .date-card__icon--custom { background: #f2e9f5; color: #8a668f; }
+.date-card__icon--day-counter { background: #e8f1ed; color: #5f8578; }
 .date-card__copy { min-width: 0; flex: 1; margin: 0 17rpx; }
 .date-card__title-row { display: flex; gap: 12rpx; align-items: center; justify-content: space-between; }
 .date-card__title { overflow: hidden; min-width: 0; color: #493c39; font-size: 28rpx; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
 .date-card__countdown { flex: none; color: #b45d51; font-size: 22rpx; font-weight: 700; }
+.counter-card { border-color: #dce9e3; background: linear-gradient(135deg,#fffdfa,#f7fcf9); }
+.counter-card__summary { display: flex; min-height: 39rpx; gap: 14rpx; margin-top: 8rpx; align-items: baseline; justify-content: space-between; }
+.counter-card__total { color: #587f72; font-size: 22rpx; font-weight: 750; white-space: nowrap; }
+.counter-card__days { display: flex; gap: 3rpx; align-items: baseline; color: #587f72; white-space: nowrap; }
+.counter-card__days-label { margin-right: 1rpx; color: #6f7f78; font-size: 17rpx; font-weight: 650; }
+.counter-card__days-value { font-size: 27rpx; font-weight: 800; line-height: 1; }
 .date-card__meta,.date-card__note { display: block; overflow: hidden; margin-top: 8rpx; color: #887975; font-size: 21rpx; text-overflow: ellipsis; white-space: nowrap; }
 .date-card__note { color: #6f625f; }
 .date-card__visibility { display: flex; gap: 6rpx; margin-top: 10rpx; align-items: center; color: #9a8b86; font-size: 19rpx; }

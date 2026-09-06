@@ -8,6 +8,7 @@ import type {
 import { apiRequest } from './request'
 
 type ApiImportantDayKind = 'anniversary' | 'birthday' | 'first_met' | 'custom'
+type SupportedAnniversaryKind = Exclude<AnniversaryKind, 'day_counter'>
 type ApiCalendarType = 'solar' | 'lunar'
 type ApiRepeat = 'yearly' | 'once'
 type ApiVisibility = 'private' | 'partner'
@@ -48,7 +49,7 @@ interface ImportantDayListResponse {
 export interface ImportantDayDraft {
   title: string
   date: string
-  kind: AnniversaryKind
+  kind: SupportedAnniversaryKind
   calendarType: CalendarType
   repeat: AnniversaryRepeat
   visibility: Visibility
@@ -86,7 +87,7 @@ export interface ImportantDayWechatReminder {
   failureReason: string
 }
 
-const requestKinds: Record<AnniversaryKind, string> = {
+const requestKinds: Record<SupportedAnniversaryKind, string> = {
   relationship: 'ANNIVERSARY',
   birthday: 'BIRTHDAY',
   first_met: 'FIRST_MET',

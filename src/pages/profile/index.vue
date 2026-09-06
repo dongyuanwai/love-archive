@@ -7,6 +7,9 @@ import { getMyProfile, updateMyProfile } from '@/api/users'
 import { getCurrentRelationship } from '@/api/relationships'
 import { logoutWechat } from '@/api/auth'
 import { syncTabBarSelection } from '@/utils/tab-bar'
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
 
 const store = useArchiveStore()
 const nicknameEditorVisible = ref(false)

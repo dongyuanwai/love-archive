@@ -15,7 +15,10 @@ import {
 import { useAnniversaryStore, type AnniversaryDraft } from '@/stores/anniversary'
 import { useArchiveStore } from '@/stores/archive'
 import type { Anniversary, AnniversaryKind, AnniversaryRepeat, CalendarType, Visibility } from '@/types/domain'
-import { anniversaryKindLabels } from '@/utils/anniversary'
+import { anniversaryKindLabels, formatDayCounterStartDate, getDayCounterDays } from '@/utils/anniversary'
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
 import { todayString } from '@/utils/date'
 
 const archiveStore = useArchiveStore()
@@ -50,18 +53,20 @@ const lunarYears = Array.from({ length: 201 }, (_, index) => 1900 + index)
 const lunarMonthNames = ['正月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '冬月', '腊月']
 const lunarDayNames = ['初一', '初二', '初三', '初四', '初五', '初六', '初七', '初八', '初九', '初十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十', '廿一', '廿二', '廿三', '廿四', '廿五', '廿六', '廿七', '廿八', '廿九', '三十']
 
-const kindIconNames: Record<AnniversaryKind, string> = {
-  relationship: 'relationship',
-  birthday: 'birthday',
-  first_met: 'first-met',
-  custom: 'custom',
-}
-const kinds = (Object.keys(anniversaryKindLabels) as AnniversaryKind[]).map((value) => ({
-  value,
-  label: anniversaryKindLabels[value],
-  iconPath: '/static/icons/anniversary-kinds/' + kindIconNames[value] + '.png',
-  activeIconPath: '/static/icons/anniversary-kinds/' + kindIconNames[value] + '-active.png',
-}))
+const kinds = [
+  { value: 'relationship', label: anniversaryKindLabels.relationship, iconPath: '/static/icons/anniversary-kinds/relationship.png', activeIconPath: '/static/icons/anniversary-kinds/relationship-active.png' },
+  { value: 'birthday', label: anniversaryKindLabels.birthday, iconPath: '/static/icons/anniversary-kinds/birthday.png', activeIconPath: '/static/icons/anniversary-kinds/birthday-active.png' },
+  { value: 'first_met', label: anniversaryKindLabels.first_met, iconPath: '/static/icons/anniversary-kinds/first-met.png', activeIconPath: '/static/icons/anniversary-kinds/first-met-active.png' },
+  { value: 'custom', label: anniversaryKindLabels.custom, iconPath: '/static/icons/anniversary-kinds/custom.png', activeIconPath: '/static/icons/anniversary-kinds/custom-active.png' },
+  { value: 'day_counter', label: anniversaryKindLabels.day_counter, iconName: 'counter', description: '独立记录一件事已经走过多少天' },
+] satisfies Array<{
+  value: AnniversaryKind
+  label: string
+  iconPath?: string
+  activeIconPath?: string
+  iconName?: 'counter'
+  description?: string
+}>
 const calendarOptions = [{ label: '公历', value: 'solar' }, { label: '农历', value: 'lunar' }]
 const repeatOptions = [{ label: '每年重复', value: 'yearly' }, { label: '仅这一次', value: 'once' }]
 const reminderOptions = [
@@ -75,8 +80,18 @@ const visibilityOptions = computed(() => [
   { label: '仅自己', value: 'private' },
 ])
 const isEditing = computed(() => Boolean(id.value))
+const isDayCounter = computed(() => kind.value === 'day_counter')
 const canEditDay = computed(() => !editingItem.value?.creatorId || editingItem.value.creatorId === archiveStore.user.id)
 const canSave = computed(() => Boolean(title.value.trim() && date.value && !saving.value && !initialLoading.value))
+const counterDays = computed(() => getDayCounterDays({ date: date.value }))
+const titlePlaceholder = computed(() => isDayCounter.value ? '例如：坚持运动、戒糖计划' : '例如：我们在一起的日子')
+const pageTitle = computed(() => {
+  if (isEditing.value) return canEditDay.value ? (isDayCounter.value ? '编辑日子计数' : '编辑重要日子') : '查看重要日子'
+  return isDayCounter.value ? '新建日子计数' : '收藏一个重要日子'
+})
+const pageDescription = computed(() => isDayCounter.value
+  ? '选一个开始日期，看看这件事已经陪你走了多久。'
+  : '记下日期和意义，也可以为下一次到来开启微信提醒。')
 const hasPendingWechatReminder = computed(() => wechatReminder.value?.status === 'pending')
 const wechatReminderSwitchChecked = computed(() => isEditing.value ? hasPendingWechatReminder.value : reminderEnabledForNew.value)
 const wechatReminderSendTime = computed(() => reminderConfig.value?.sendTime || wechatReminder.value?.sendTime || '09:00')
@@ -180,8 +195,9 @@ const loadEditingItem = async () => {
   initialLoading.value = !cached
   loadError.value = ''
   try {
-    applyItem(await anniversaryStore.loadDetail(id.value))
-    await loadWechatReminder()
+    const item = await anniversaryStore.loadDetail(id.value)
+    applyItem(item)
+    if (item.kind !== 'day_counter') await loadWechatReminder()
   } catch (error) {
     loadError.value = error instanceof Error ? error.message : '重要日子加载失败'
   } finally {
@@ -199,7 +215,22 @@ onShow(() => {
   void loadEditingItem()
 })
 
-const chooseKind = (value: AnniversaryKind) => { kind.value = value }
+const chooseKind = (value: AnniversaryKind) => {
+  if (editingItem.value && editingItem.value.kind !== value) {
+    const crossesCounterBoundary = editingItem.value.kind === 'day_counter' || value === 'day_counter'
+    if (crossesCounterBoundary) {
+      uni.showToast({ title: value === 'day_counter' ? '日子计数请单独新增' : '日子计数暂不能切换类型', icon: 'none' })
+      return
+    }
+  }
+  kind.value = value
+  if (value === 'day_counter') {
+    if (date.value > todayString()) date.value = todayString()
+    calendarType.value = 'solar'
+    repeat.value = 'once'
+    reminderEnabledForNew.value = false
+  }
+}
 const onDateChange = (event: { detail: { value: string } }) => { date.value = event.detail.value }
 const syncSolarDateFromLunar = () => {
   const monthInfo = LunarYear.fromYear(lunarYear.value).getMonth(lunarMonth.value)
@@ -256,8 +287,8 @@ const buildDraft = () => {
     title: normalizedTitle,
     date: date.value,
     kind: kind.value,
-    calendarType: calendarType.value,
-    repeat: repeat.value,
+    calendarType: isDayCounter.value ? 'solar' : calendarType.value,
+    repeat: isDayCounter.value ? 'once' : repeat.value,
     visibility: archiveStore.activeRelationship ? visibility.value : 'private',
     note: note.value.trim(),
     lunarYear: calendarType.value === 'lunar' ? lunarYear.value : undefined,
@@ -265,7 +296,7 @@ const buildDraft = () => {
     lunarDay: calendarType.value === 'lunar' ? lunarDay.value : undefined,
     isLeapMonth: calendarType.value === 'lunar' ? lunarMonth.value < 0 : undefined,
     // 后端暂时保留这个兼容字段；实际提醒只使用微信服务通知的单选配置。
-    reminderDaysBefore: [wechatReminderDaysBefore.value],
+    reminderDaysBefore: isDayCounter.value ? [] : [wechatReminderDaysBefore.value],
   } satisfies AnniversaryDraft
 }
 
@@ -304,7 +335,7 @@ const save = async () => {
   const draft = buildDraft()
   if (!draft) return
   const wasEditing = isEditing.value
-  const shouldEnableReminder = !wasEditing && reminderEnabledForNew.value
+  const shouldEnableReminder = !isDayCounter.value && !wasEditing && reminderEnabledForNew.value
   let authorizationAccepted = false
   let authorizationMessage = ''
   if (shouldEnableReminder) {
@@ -337,7 +368,7 @@ const save = async () => {
     } else if (shouldEnableReminder) {
       uni.showToast({ title: authorizationMessage || '已收藏，提醒未开启', icon: 'none' })
     } else {
-      uni.showToast({ title: wasEditing ? '已保存修改' : '重要日子已收藏', icon: 'success' })
+      uni.showToast({ title: wasEditing ? '已保存修改' : (isDayCounter.value ? '日子计数已保存' : '重要日子已收藏'), icon: 'success' })
     }
     setTimeout(() => uni.navigateBack(), shouldEnableReminder ? 700 : 350)
   } catch (error) {
@@ -410,7 +441,7 @@ const onWechatReminderSwitchChange = (event: Event) => {
 
 const remove = () => {
   uni.showModal({
-    title: '删除这个重要日子？',
+    title: isDayCounter.value ? '删除这个日子计数？' : '删除这个重要日子？',
     content: '删除后无法恢复，不会影响心情记录和其他数据。',
     confirmText: '删除',
     confirmColor: '#c9574d',
@@ -435,8 +466,8 @@ const remove = () => {
   <view class="page-shell edit-page">
     <view class="edit-head">
       <text class="eyebrow">A DAY TO REMEMBER</text>
-      <text class="edit-head__title">{{ isEditing ? (canEditDay ? '编辑重要日子' : '查看重要日子') : '收藏一个重要日子' }}</text>
-      <text class="edit-head__desc">记下日期和意义，也可以为下一次到来开启微信提醒。</text>
+      <text class="edit-head__title">{{ pageTitle }}</text>
+      <text class="edit-head__desc">{{ pageDescription }}</text>
     </view>
 
     <view v-if="initialLoading" class="form-card card edit-skeleton" aria-label="正在加载重要日子">
@@ -456,30 +487,41 @@ const remove = () => {
     <view v-else class="form-card card">
       <view class="field">
         <text class="field__label">日子名称</text>
-        <input v-model="title" class="text-input" maxlength="30" placeholder="例如：我们在一起的日子" placeholder-class="input-placeholder" />
+        <input v-model="title" class="text-input" maxlength="30" :placeholder="titlePlaceholder" placeholder-class="input-placeholder" />
         <text class="field__count">{{ title.length }}/30</text>
       </view>
 
       <view class="field">
         <text class="field__label">它是什么日子？</text>
         <view class="kind-grid">
-          <view v-for="item in kinds" :key="item.value" class="kind-option" :class="{ active: kind === item.value }" role="button" @tap="chooseKind(item.value)">
+          <view
+            v-for="item in kinds"
+            :key="item.value"
+            class="kind-option"
+            :class="{ active: kind === item.value, 'kind-option--counter': item.value === 'day_counter' }"
+            role="button"
+            @tap="chooseKind(item.value)"
+          >
             <view class="kind-option__icon" aria-hidden="true">
-              <image :src="kind === item.value ? item.activeIconPath : item.iconPath" mode="aspectFit" />
+              <image v-if="item.iconPath" :src="kind === item.value ? item.activeIconPath : item.iconPath" mode="aspectFit" />
+              <AppIcon v-else name="counter" :size="21" />
             </view>
-            <text>{{ item.label }}</text>
+            <view class="kind-option__copy">
+              <text>{{ item.label }}</text>
+              <text v-if="item.description" class="kind-option__desc">{{ item.description }}</text>
+            </view>
           </view>
         </view>
       </view>
 
-      <view class="field calendar-type-field">
+      <view v-if="!isDayCounter" class="field calendar-type-field">
         <text class="field__label">日期类型</text>
         <SegmentControl :model-value="calendarType" :options="calendarOptions" @update:model-value="changeCalendarType" />
       </view>
 
       <view class="field field--row">
-        <view><text class="field__label">日期</text><text class="field__hint">{{ calendarType === 'solar' ? '公历日期' : '农历日期，支持闰月' }}</text></view>
-        <picker v-if="calendarType === 'solar'" mode="date" :value="date" @change="onDateChange">
+        <view><text class="field__label">{{ isDayCounter ? '开始日期' : '日期' }}</text><text class="field__hint">{{ isDayCounter ? '开始当天算第 1 天' : (calendarType === 'solar' ? '公历日期' : '农历日期，支持闰月') }}</text></view>
+        <picker v-if="calendarType === 'solar'" mode="date" :value="date" :end="isDayCounter ? todayString() : undefined" @change="onDateChange">
           <view class="date-picker">
             <view class="date-picker__icon"><AppIcon name="calendar" :size="17" /></view>
             <text class="date-picker__text">{{ date }}</text>
@@ -502,13 +544,24 @@ const remove = () => {
         </picker>
       </view>
 
-      <view class="field">
+      <view v-if="isDayCounter" class="field counter-preview-field">
+        <view class="counter-preview">
+          <view class="counter-preview__icon"><AppIcon name="counter" :size="22" /></view>
+          <view class="counter-preview__copy">
+            <text class="counter-preview__eyebrow">日子计数预览</text>
+            <text class="counter-preview__value">今天是第 {{ counterDays }} 天</text>
+            <text class="counter-preview__date">从 {{ formatDayCounterStartDate({ date }) }} 开始</text>
+          </view>
+        </view>
+      </view>
+
+      <view v-if="!isDayCounter" class="field">
         <text class="field__label">重复方式</text>
         <SegmentControl v-model="repeat" :options="repeatOptions" />
         <text class="field__tip">生日和纪念日适合每年重复；只发生一次的安排可选择“仅这一次”。</text>
       </view>
 
-      <view class="field wechat-reminder-field">
+      <view v-if="!isDayCounter" class="field wechat-reminder-field">
         <view class="wechat-reminder-heading">
           <view class="wechat-reminder-heading__main">
             <view class="wechat-reminder-heading__icon"><AppIcon name="notification" :size="19" /></view>
@@ -561,8 +614,8 @@ const remove = () => {
       </view>
     </view>
 
-    <button v-if="canEditDay && !initialLoading && !loadError" class="save-button" :disabled="archiveStore.user.isLoggedIn && !canSave" :loading="saving" @tap="save">{{ !archiveStore.user.isLoggedIn ? '登录后保存这个日子' : (saving ? '正在保存' : (isEditing ? '保存修改' : '收藏这个日子')) }}</button>
-    <button v-if="archiveStore.user.isLoggedIn && canEditDay && isEditing && !initialLoading && !loadError" class="delete-button" :disabled="deleting" :loading="deleting" @tap="remove">{{ deleting ? '正在删除' : '删除这个日子' }}</button>
+    <button v-if="canEditDay && !initialLoading && !loadError" class="save-button" :disabled="archiveStore.user.isLoggedIn && !canSave" :loading="saving" @tap="save">{{ !archiveStore.user.isLoggedIn ? '登录后保存这个日子' : (saving ? '正在保存' : (isEditing ? '保存修改' : (isDayCounter ? '保存这个计数' : '收藏这个日子'))) }}</button>
+    <button v-if="archiveStore.user.isLoggedIn && canEditDay && isEditing && !initialLoading && !loadError" class="delete-button" :disabled="deleting" :loading="deleting" @tap="remove">{{ deleting ? '正在删除' : (isDayCounter ? '删除这个计数' : '删除这个日子') }}</button>
   </view>
 </template>
 
@@ -586,13 +639,25 @@ const remove = () => {
 .kind-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14rpx; margin-top: 18rpx; }
 .kind-option { display: flex; height: 78rpx; gap: 10rpx; align-items: center; justify-content: flex-start; padding: 0 18rpx; border: 1rpx solid #eaded8; border-radius: 21rpx; background: #fffcfa; color: #766864; font-size: 23rpx; line-height: 1; }
 .kind-option.active { border-color: #dfa99e; background: #fff0ea; color: #a65349; font-weight: 700; }
+.kind-option--counter { grid-column: 1 / -1; min-height: 88rpx; }
 .kind-option__icon { display: flex; width: 42rpx; height: 42rpx; flex: none; align-items: center; justify-content: center; }
 .kind-option__icon image { display: block; width: 40rpx; height: 40rpx; }
+.kind-option__copy { display: flex; min-width: 0; flex-direction: column; gap: 8rpx; }
+.kind-option__desc { color: #9b8b86; font-size: 19rpx; font-weight: 400; line-height: 1.25; }
+.kind-option.active .kind-option__desc { color: #b97569; }
 .date-picker { display: flex; min-width: 250rpx; height: 70rpx; gap: 9rpx; padding: 0 15rpx; align-items: center; justify-content: flex-end; border-radius: 20rpx; background: #fff5f1; color: #76534d; font-size: 23rpx; line-height: 1; }
 .date-picker--lunar { min-width: 290rpx; }
 .date-picker__icon { display: flex; width: 34rpx; height: 34rpx; flex: none; align-items: center; justify-content: center; font-size: 0; line-height: 1; }
 .date-picker__icon--chevron { width: 30rpx; }
 .date-picker__text { display: flex; height: 34rpx; flex: none; align-items: center; justify-content: center; line-height: 34rpx; white-space: nowrap; }
+.counter-preview-field { padding-top: 20rpx; padding-bottom: 20rpx; }
+.counter-preview { display: flex; min-height: 126rpx; gap: 18rpx; padding: 21rpx 22rpx; align-items: center; border: 1rpx solid #edd8d1; border-radius: 24rpx; background: linear-gradient(135deg,#fff9f5,#ffede7); }
+.counter-preview__icon { display: flex; width: 66rpx; height: 66rpx; flex: none; align-items: center; justify-content: center; border-radius: 22rpx; background: #fbdcd2; color: #aa554a; }
+.counter-preview__copy { display: flex; min-width: 0; flex-direction: column; }
+.counter-preview__eyebrow,.counter-preview__value,.counter-preview__date { display: block; }
+.counter-preview__eyebrow { color: #a67067; font-size: 18rpx; font-weight: 700; letter-spacing: 2rpx; }
+.counter-preview__value { margin-top: 7rpx; color: #4b3a37; font-size: 34rpx; font-weight: 780; line-height: 1.3; }
+.counter-preview__date { margin-top: 7rpx; color: #887773; font-size: 20rpx; }
 .field :deep(.segments) { margin-top: 17rpx; }
 .wechat-reminder-heading { display: flex; gap: 18rpx; align-items: center; justify-content: space-between; }
 .wechat-reminder-heading__main { display: flex; gap: 14rpx; align-items: center; }

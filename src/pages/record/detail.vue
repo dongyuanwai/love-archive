@@ -9,6 +9,9 @@ import { formatDateTime } from '@/utils/date'
 import { deleteMood, getMoodDetail } from '@/api/moods'
 import { addReaction, removeReaction } from '@/api/reactions'
 import { createComment, deleteComment as requestDeleteComment, editComment as requestEditComment } from '@/api/comments'
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
 
 const store = useArchiveStore()
 const recordId = ref('')

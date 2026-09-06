@@ -8,6 +8,9 @@ import type { LoginUser } from '@/api/auth'
 import { updateMyProfile, uploadMyAvatar } from '@/api/users'
 import { DEV_WECHAT_USER, USE_DEV_WECHAT_LOGIN } from '@/config/env'
 import type { LoginTarget } from '@/utils/auth-navigation'
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
 
 const store = useArchiveStore()
 const loginLoading = ref(false)

@@ -1,7 +1,7 @@
 export type MoodKind = 'happy' | 'sad'
 export type Visibility = 'partner' | 'private'
 export type AuthorId = 'me' | 'partner'
-export type AnniversaryKind = 'relationship' | 'birthday' | 'first_met' | 'custom'
+export type AnniversaryKind = 'relationship' | 'birthday' | 'first_met' | 'custom' | 'day_counter'
 export type AnniversaryRepeat = 'yearly' | 'once'
 export type CalendarType = 'solar' | 'lunar'
 

@@ -5,6 +5,9 @@ import AppIcon from '@/components/AppIcon.vue'
 import LoadingIndicator from '@/components/LoadingIndicator.vue'
 import { useArchiveStore } from '@/stores/archive'
 import { acceptRelationshipInvite, createRelationshipInvite, getCurrentRelationship, unbindCurrentRelationship } from '@/api/relationships'
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
 
 const store = useArchiveStore()
 const mode = ref<'invite' | 'enter'>('invite')

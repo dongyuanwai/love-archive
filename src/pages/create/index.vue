@@ -8,6 +8,9 @@ import { useArchiveStore } from '@/stores/archive'
 import type { MoodKind, Visibility } from '@/types/domain'
 import { todayString } from '@/utils/date'
 import { createMood, deletePendingMoodImage, getMoodDetail, updateMood, uploadMoodImage } from '@/api/moods'
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
 
 type DraftImageStatus = 'compressing' | 'ready' | 'uploading' | 'uploaded' | 'failed' | 'removing'
 

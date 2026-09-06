@@ -7,6 +7,9 @@ import { ApiError } from '@/api/request'
 import { getSuggestionList } from '@/api/suggestions'
 import type { SuggestionListItem, SuggestionType } from '@/api/suggestions'
 import { formatDateTime } from '@/utils/date'
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
 
 const filter = ref<SuggestionType>('ISSUE')
 const items = ref<SuggestionListItem[]>([])

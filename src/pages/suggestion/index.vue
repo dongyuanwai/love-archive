@@ -4,6 +4,9 @@ import AppIcon from '@/components/AppIcon.vue'
 import SegmentControl from '@/components/SegmentControl.vue'
 import { submitSuggestion } from '@/api/suggestions'
 import type { SuggestionType } from '@/api/suggestions'
+import { useAppShare } from '@/utils/share'
+
+useAppShare()
 
 const MAX_LENGTH = 1000
 const type = ref<SuggestionType>('ISSUE')

@@ -14,11 +14,19 @@ import { addReaction, removeReaction } from '@/api/reactions'
 import { getMoodDetail } from '@/api/moods'
 import { ApiError } from '@/api/request'
 import { syncTabBarSelection } from '@/utils/tab-bar'
-import { anniversaryKindLabels, formatAnniversaryDate, getAnniversaryStatus } from '@/utils/anniversary'
+import { useAppShare } from '@/utils/share'
+import {
+  anniversaryKindLabels,
+  formatAnniversaryDate,
+  formatDayCounterStartDate,
+  getAnniversaryStatus,
+} from '@/utils/anniversary'
 import {
   formatTogetherDayDate,
   getTogetherDayDuration,
 } from '@/utils/together-day'
+
+useAppShare()
 
 const store = useArchiveStore()
 const anniversaryStore = useAnniversaryStore()
@@ -199,11 +207,18 @@ const filters = [
 ]
 const isUnboundPartnerView = computed(() => store.user.isLoggedIn && filter.value === 'partner' && !store.activeRelationship)
 const nearestAnniversary = computed(() => store.user.isLoggedIn ? anniversaryStore.nearestItem : null)
+const homeDayCounter = computed(() => {
+  if (!store.user.isLoggedIn || store.activeRelationship) return null
+  return anniversaryStore.sortedItems.find((item) => item.kind === 'day_counter') || null
+})
+const homeDayCounterDuration = computed(() =>
+  homeDayCounter.value ? getTogetherDayDuration(homeDayCounter.value.date) : null)
 const retryNearestAnniversary = () => {
   if (store.user.isLoggedIn) void anniversaryStore.loadNearest(store.user.id, true)
 }
 
 const openRecord = (id: string) => uni.navigateTo({ url: `/pages/record/detail?id=${id}` })
+const openDayCounter = (id: string) => uni.navigateTo({ url: `/pages/anniversary/edit?id=${id}` })
 const respondToMood = async (id: string) => {
   const record = records.value.find((item) => item.id === id)
   if (!record) return
@@ -340,6 +355,36 @@ watch(filter, (value) => {
         <text class="together-card__empty-desc">一起看看，你们已经走过了多久</text>
       </view>
       <view class="together-card__chevron"><AppIcon name="chevron" :size="17" color="#a66d64" /></view>
+    </view>
+
+    <view
+      v-else-if="homeDayCounter && homeDayCounterDuration"
+      class="together-card together-card--counter card"
+      role="button"
+      :aria-label="`查看日子计数：${homeDayCounter.title}`"
+      hover-class="together-card--pressed"
+      :hover-start-time="20"
+      @tap="openDayCounter(homeDayCounter.id)"
+    >
+      <view class="together-card__icon together-card__icon--counter"><AppIcon name="counter" :size="24" /></view>
+      <view class="together-card__content">
+        <text class="together-card__label">{{ homeDayCounter.title }}</text>
+        <view class="together-card__duration together-card__duration--counter">
+          <template v-if="homeDayCounterDuration.years > 0">
+            <text class="together-card__number">{{ homeDayCounterDuration.years }}</text><text class="together-card__unit">年</text>
+          </template>
+          <template v-if="homeDayCounterDuration.months > 0">
+            <text class="together-card__number">{{ homeDayCounterDuration.months }}</text><text class="together-card__unit">月</text>
+          </template>
+          <text class="together-card__number">{{ homeDayCounterDuration.days }}</text>
+          <text class="together-card__unit">天</text>
+        </view>
+        <view class="together-card__meta">
+          <text>记录第 {{ homeDayCounterDuration.totalDays }} 天</text>
+          <text>从 {{ formatDayCounterStartDate(homeDayCounter) }} 开始</text>
+        </view>
+      </view>
+      <view class="together-card__chevron"><AppIcon name="chevron" :size="17" color="#658477" /></view>
     </view>
 
     <view class="special-days-heading">
@@ -534,6 +579,10 @@ watch(filter, (value) => {
 .together-card__unit { margin-right: 2rpx; color: #6e5b57; font-size: 20rpx; font-weight: 650; }
 .together-card__meta { gap: 12rpx; color: #897873; font-size: 18rpx; line-height: 1.4; }
 .together-card__meta text:last-child { overflow: hidden; min-width: 0; text-overflow: ellipsis; white-space: nowrap; }
+.together-card--counter { border-color: #d7e7df; background: linear-gradient(135deg,#fffdfa 0%,#f1faf6 100%); }
+.together-card--counter::after { background: rgba(126,174,153,.12); }
+.together-card__icon--counter { background: #dfeee7; color: #5f8375; }
+.together-card__duration--counter { color: #52776a; }
 .together-card__content--empty { display: flex; min-height: 76rpx; flex-direction: column; justify-content: center; }
 .together-card__empty-title,.together-card__empty-desc { display: block; }
 .together-card__empty-title { color: #4c3c39; font-size: 27rpx; font-weight: 750; }
