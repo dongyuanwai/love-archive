@@ -281,91 +281,6 @@ const renderCalendarShareImage = (shape: ShareImageShape) => new Promise<string>
 
 const calendarShareTitle = computed(() => `\u8fd9\u662f\u6211 ${calendarMonthLabel.value}\u7684\u5fc3\u60c5\u5929\u6c14`)
 const canShareCalendar = computed(() => store.user.isLoggedIn && owner.value === 'mine' && !!calendarSummary.value && !calendarError.value)
-const officialAccountShareLoading = ref(false)
-
-interface OfficialAccountShareResult {
-  status?: string
-  postUrl?: string
-}
-
-interface OfficialAccountShareOptions {
-  title: string
-  content?: string
-  tags?: string[]
-  images?: string[]
-  recommendPath?: string
-  recommendTitle?: string
-  success?: (result: OfficialAccountShareResult) => void
-  fail?: (error: { errMsg?: string }) => void
-}
-
-interface WechatOfficialAccountShareApi {
-  canIUse?: (schema: string) => boolean
-  shareToOfficialAccount?: (options: OfficialAccountShareOptions) => void
-}
-
-declare const wx: WechatOfficialAccountShareApi
-
-const publishCalendarToOfficialAccount = () => {
-  if (!canShareCalendar.value || officialAccountShareLoading.value) return
-
-  // #ifdef MP-WEIXIN
-  const wechatApi = wx
-  if (!wechatApi.shareToOfficialAccount || wechatApi.canIUse?.('shareToOfficialAccount') === false) {
-    uni.showModal({
-      title: '\u5f53\u524d\u5fae\u4fe1\u7248\u672c\u6682\u4e0d\u652f\u6301',
-      content: '\u8bf7\u5347\u7ea7\u5fae\u4fe1\u540e\uff0c\u518d\u5c1d\u8bd5\u53d1\u5e03\u8d34\u56fe\u3002',
-      showCancel: false,
-    })
-    return
-  }
-
-  uni.showModal({
-    title: '\u53d1\u5e03\u4e3a\u5fae\u4fe1\u8d34\u56fe\uff1f',
-    content: '\u8d34\u56fe\u53d1\u8868\u540e\u53ef\u80fd\u88ab\u516c\u5f00\u770b\u5230\uff0c\u672c\u6b21\u53ea\u4f1a\u5e26\u5165\u4f60\u7684\u60c5\u7eea\u65e5\u5386\uff0c\u4e0d\u5305\u542b\u5177\u4f53\u5fc3\u60c5\u5185\u5bb9\u3002',
-    confirmText: '\u7ee7\u7eed\u53d1\u8868',
-    confirmColor: '#d27466',
-    success: (result) => {
-      if (!result.confirm) return
-      officialAccountShareLoading.value = true
-      uni.showLoading({ title: '\u6b63\u5728\u751f\u6210\u8d34\u56fe\u2026', mask: true })
-      void renderCalendarShareImage('timeline')
-        .then((imagePath) => {
-          uni.hideLoading()
-          const happyDays = days.value.filter((item) => item.mood === 'happy').length
-          const sadDays = days.value.filter((item) => item.mood === 'sad').length
-          wechatApi.shareToOfficialAccount?.({
-            title: `${calendarMonthLabel.value}\u7684\u5fc3\u60c5\u5929\u6c14`,
-            content: `\u8fd9\u4e2a\u6708\uff0c\u6211\u8bb0\u5f55\u4e86\u5f00\u5fc3 ${happyDays} \u5929\u3001\u96be\u8fc7 ${sadDays} \u5929\u3002\u6bcf\u4e00\u79cd\u611f\u53d7\uff0c\u90fd\u503c\u5f97\u88ab\u6e29\u67d4\u770b\u89c1\u3002`,
-            tags: ['\u7231\u604b\u5b58\u6863', '\u5fc3\u60c5\u8bb0\u5f55', '\u60c5\u7eea\u65e5\u5386'],
-            images: [imagePath],
-            recommendPath: 'pages/index/index',
-            recommendTitle: '\u6253\u5f00\u7231\u604b\u5b58\u6863',
-            success: () => {
-              uni.showToast({ title: '\u8d34\u56fe\u5df2\u53d1\u8868', icon: 'success' })
-            },
-            fail: (error) => {
-              const message = error.errMsg || ''
-              if (/cancel|exit/i.test(message)) return
-              uni.showToast({ title: '\u6682\u65f6\u65e0\u6cd5\u53d1\u8868\u8d34\u56fe', icon: 'none' })
-            },
-          })
-        })
-        .catch(() => {
-          uni.hideLoading()
-          uni.showToast({ title: '\u8d34\u56fe\u751f\u6210\u5931\u8d25', icon: 'none' })
-        })
-        .finally(() => {
-          officialAccountShareLoading.value = false
-        })
-    },
-  })
-  // #endif
-
-  // #ifndef MP-WEIXIN
-  uni.showToast({ title: '\u8bf7\u5728\u5fae\u4fe1\u5c0f\u7a0b\u5e8f\u4e2d\u4f53\u9a8c', icon: 'none' })
-  // #endif
-}
 
 onShareAppMessage(() => {
   const fallback = {
@@ -498,19 +413,6 @@ watch([owner, range], () => { void loadReport(true) })
       <view class="insights-head__top">
         <text class="eyebrow">LOOKING BACK</text>
         <view v-if="canShareCalendar" class="calendar-share-actions">
-          <view
-            class="calendar-share-button calendar-share-button--official"
-            :class="{ 'calendar-share-button--loading': officialAccountShareLoading }"
-            hover-class="calendar-share-button--pressed"
-            role="button"
-            aria-label="将当前月份的情绪日历发布为微信贴图"
-            @tap="publishCalendarToOfficialAccount"
-          >
-            <view class="calendar-share-button__icon">
-              <AppIcon name="document" :size="15" color="#ffffff" />
-            </view>
-            <text class="calendar-share-button__label">发布贴图</text>
-          </view>
           <button
             class="calendar-share-button calendar-share-button--friend"
             open-type="share"
@@ -661,13 +563,11 @@ watch([owner, range], () => { void loadReport(true) })
 .insights-head__top { display: flex; min-height: 68rpx; align-items: center; justify-content: space-between; }
 .calendar-share-actions { display: flex; gap: 10rpx; align-items: center; }
 .calendar-share-button { display: flex; box-sizing: border-box; height: 68rpx; margin: 0; padding: 7rpx 18rpx 7rpx 9rpx; gap: 9rpx; align-items: center; justify-content: center; border: 1rpx solid rgba(210, 125, 112, .28); border-radius: 999rpx; background: linear-gradient(135deg, rgba(255, 255, 255, .96), rgba(252, 235, 232, .94)); box-shadow: 0 7rpx 18rpx rgba(165, 91, 79, .10); color: #91554d; font-size: 21rpx; font-weight: 700; line-height: 1; white-space: nowrap; transition: background-color .18s ease, box-shadow .18s ease; }
-.calendar-share-button--official { min-width: 148rpx; }
 .calendar-share-button--friend { min-width: 116rpx; }
 .calendar-share-button::after { border: 0; }
 .calendar-share-button__icon { display: flex; width: 48rpx; height: 48rpx; flex: none; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(145deg, #dc8071, #c86658); box-shadow: 0 5rpx 11rpx rgba(178, 87, 73, .22); }
 .calendar-share-button__label { display: block; line-height: 1; }
 .calendar-share-button--pressed { background: #f7dfdb; box-shadow: 0 3rpx 9rpx rgba(165, 91, 79, .10); }
-.calendar-share-button--loading { opacity: .58; }
 .insights-head__title { display: block; margin-top: 18rpx; font-size: 46rpx; font-weight: 750; }
 .insights-head__desc { display: block; margin-top: 14rpx; color: #746663; font-size: 24rpx; }
 .report-retry { display:flex;min-height:72rpx;margin:22rpx auto 0;padding:0 28rpx;align-items:center;justify-content:center;border-radius:20rpx;background:#d87263;color:#fff;font-size:23rpx;font-weight:700;line-height:1; }

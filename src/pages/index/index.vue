@@ -7,6 +7,7 @@ import RecordCard from '@/components/RecordCard.vue'
 import SegmentControl from '@/components/SegmentControl.vue'
 import { useAnniversaryStore } from '@/stores/anniversary'
 import { useArchiveStore } from '@/stores/archive'
+import { useLittleThingsStore } from '@/stores/little-things'
 import type { AuthorId, MoodRecord } from '@/types/domain'
 import { listMoods, type MoodListScope } from '@/api/moods'
 import { acceptRelationshipInvite, createRelationshipInvite, getCurrentRelationship } from '@/api/relationships'
@@ -30,6 +31,8 @@ useAppShare()
 
 const store = useArchiveStore()
 const anniversaryStore = useAnniversaryStore()
+const littleThings = useLittleThingsStore()
+const goLittleThings = () => uni.navigateTo({ url: '/pages/little-things/index' })
 type ArchiveFilter = 'all' | 'me' | 'partner'
 interface FeedState {
   items: MoodRecord[]
@@ -192,8 +195,13 @@ const loadMoreRecords = async () => {
 
 onShow(() => {
   syncTabBarSelection()
-  if (store.user.isLoggedIn) void anniversaryStore.loadNearest(store.user.id, true)
-  else anniversaryStore.reset()
+  if (store.user.isLoggedIn) {
+    void anniversaryStore.loadNearest(store.user.id, true)
+    void littleThings.reload()
+  } else {
+    anniversaryStore.reset()
+    void littleThings.reload()
+  }
   filterKeys.forEach((key) => {
     if (key !== filter.value) feeds[key].loaded = false
   })
@@ -471,6 +479,16 @@ watch(filter, (value) => {
       </view>
     </view>
 
+    <view class="little-things-entry card" role="button" hover-class="heading-action--pressed" @tap="goLittleThings">
+      <view class="little-things-entry__icon"><AppIcon name="little-things" :size="28" /></view>
+      <view class="little-things-entry__copy">
+        <text class="little-things-entry__title">一起做的小事</text>
+        <text class="little-things-entry__desc">{{ littleThings.completed.length ? `已完成 ${littleThings.completed.length} 件小事` : '收藏期待，慢慢和你完成' }}</text>
+        <text v-if="littleThings.pending[0]" class="little-things-entry__next">下一件 · {{ littleThings.pending[0].title }}</text>
+      </view>
+      <view class="little-things-entry__link"><text>查看清单</text><AppIcon name="chevron" :size="13" /></view>
+    </view>
+
     <view class="feed-heading">
       <text class="section-title">心情存档</text>
       <view
@@ -553,6 +571,10 @@ watch(filter, (value) => {
 </template>
 
 <style scoped lang="scss">
+.little-things-entry { display: flex; margin-top: 24rpx; padding: 24rpx; gap: 18rpx; align-items: center; background: linear-gradient(115deg, #fffaf6, #faece7); }
+.little-things-entry__icon { display: flex; flex: none; width: 72rpx; height: 72rpx; align-items: center; justify-content: center; border-radius: 24rpx; background: #f7dfd5; color: #b27461; }
+.little-things-entry__copy { flex: 1; min-width: 0; }.little-things-entry__title { display: block; font-size: 28rpx; font-weight: 700; }.little-things-entry__desc,.little-things-entry__next { display: block; margin-top: 7rpx; color: #a4867a; font-size: 21rpx; line-height: 1.5; }.little-things-entry__next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.little-things-entry__link { display: flex; flex: none; align-items: center; justify-content: center; gap: 5rpx; color: #b17465; font-size: 21rpx; }
 .archive-page { padding-top: 24rpx; padding-bottom: calc(184rpx + env(safe-area-inset-bottom)); }
 .hero { display: flex; align-items: flex-start; justify-content: space-between; padding: 12rpx 2rpx 38rpx; }
 .guest-guide{display:flex;margin-bottom:28rpx;padding:24rpx;align-items:center;border-color:#efd8d0;background:rgba(255,250,246,.88)}

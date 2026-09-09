@@ -13,7 +13,7 @@
   <view class="create-menu__head">
     <view>
       <text class="create-menu__title">想记录什么？</text>
-      <text class="create-menu__desc">把此刻的心情，或重要的日子收藏下来</text>
+      <text class="create-menu__desc">收藏心情、重要日子和想一起做的小事</text>
     </view>
     <view
       class="create-menu__close"
@@ -56,6 +56,11 @@
       </view>
       <text class="create-menu__option-title">添加重要日子</text>
       <text class="create-menu__option-desc">记住纪念日、生日和相遇</text>
+    </view>
+    <view class="create-menu__option create-menu__option--little-things" data-target="littleThings" aria-role="button" aria-label="添加小事" hover-class="create-menu__option--pressed" bindtap="chooseCreateType">
+      <view class="create-menu__option-icon"><image src="/static/icons/little-things.png" mode="aspectFit" /></view>
+      <text class="create-menu__option-title">添加小事</text>
+      <text class="create-menu__option-desc">收藏想一起做的事</text>
     </view>
   </view>
 </view>

@@ -5,6 +5,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import LoadingIndicator from '@/components/LoadingIndicator.vue'
 import MoodMark from '@/components/MoodMark.vue'
 import { useArchiveStore } from '@/stores/archive'
+import { useLittleThingsStore } from '@/stores/little-things'
 import type { MoodKind, Visibility } from '@/types/domain'
 import { todayString } from '@/utils/date'
 import { createMood, deletePendingMoodImage, getMoodDetail, updateMood, uploadMoodImage } from '@/api/moods'
@@ -104,6 +105,15 @@ const loadEditingMood = async () => {
 
 onLoad((query) => {
   editRecordId.value = String(query?.id || '')
+  if (!editRecordId.value && query?.fromLittleThing === '1') {
+    const things = useLittleThingsStore()
+    const draft = things.moodDraft
+    if (draft) {
+      content.value = draft.content
+      if (/^\d{4}-\d{2}-\d{2}$/.test(draft.date) && draft.date <= todayString()) recordDate.value = draft.date
+      things.moodDraft = null
+    }
+  }
   if (!editRecordId.value) return
   uni.setNavigationBarTitle({ title: '编辑心情' })
   void loadEditingMood()

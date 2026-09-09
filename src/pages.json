@@ -5,6 +5,10 @@
       "style": { "navigationBarTitleText": "爱恋存档", "onReachBottomDistance": 120 }
     },
     {
+      "path": "pages/little-things/index",
+      "style": { "navigationBarTitleText": "一起做的小事" }
+    },
+    {
       "path": "pages/create/index",
       "style": { "navigationBarTitleText": "记录此刻" }
     },

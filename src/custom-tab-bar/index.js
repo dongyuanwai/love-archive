@@ -78,6 +78,8 @@ Component({
       const target = event.currentTarget.dataset.target
       const url = target === 'anniversary'
         ? '/pages/anniversary/edit'
+        : target === 'littleThings'
+        ? '/pages/little-things/index?action=add'
         : '/pages/create/index'
 
       this.setData({ createMenuVisible: false })

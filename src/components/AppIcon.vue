@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-export type AppIconName = 'heart' | 'hug' | 'comment' | 'lock' | 'chevron' | 'calendar' | 'trend' | 'link' | 'plus' | 'more' | 'shield' | 'feedback' | 'document' | 'notification' | 'edit' | 'trash' | 'share' | 'counter'
+export type AppIconName = 'heart' | 'hug' | 'comment' | 'lock' | 'chevron' | 'calendar' | 'trend' | 'link' | 'plus' | 'more' | 'shield' | 'feedback' | 'document' | 'notification' | 'edit' | 'trash' | 'share' | 'download' | 'counter' | 'little-things' | 'check'
 
 defineOptions({
   options: {
@@ -38,7 +38,10 @@ const types: Record<AppIconName, string> = {
   edit: 'compose',
   trash: 'trash',
   share: 'redo',
+  download: 'download',
   counter: 'loop',
+  'little-things': 'list',
+  check: 'checkmarkempty',
 }
 
 const type = computed(() => props.name === 'heart' && props.filled ? 'heart-filled' : types[props.name])
@@ -50,7 +53,8 @@ const iconStyle = computed(() => ({
 
 <template>
   <view class="app-icon" :style="iconStyle" aria-hidden="true">
-    <uni-icons class="app-icon__glyph" :type="type" :size="size" :color="color" />
+    <image v-if="name === 'little-things'" class="app-icon__image" src="/static/icons/little-things.png" mode="aspectFit" />
+    <uni-icons v-else class="app-icon__glyph" :type="type" :size="size" :color="color" />
   </view>
 </template>
 
@@ -73,5 +77,10 @@ const iconStyle = computed(() => ({
   align-items: center;
   justify-content: center;
   line-height: 1 !important;
+}
+.app-icon__image {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 </style>

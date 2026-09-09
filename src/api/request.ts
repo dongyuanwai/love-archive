@@ -2,7 +2,8 @@ import { API_BASE_URL } from '@/config/env'
 import { redirectToLogin, shouldAutoRedirectToLogin } from '@/utils/auth-navigation'
 import { clearTokens, getAccessToken, getRefreshToken, saveTokens } from './token'
 
-type HttpMethod = NonNullable<UniApp.RequestOptions['method']>
+// 部分 uni-app 类型版本没有声明 PATCH，但微信小程序请求运行时支持该方法。
+type HttpMethod = NonNullable<UniApp.RequestOptions['method']> | 'PATCH'
 
 interface ApiRequestOptions {
   path: string
@@ -70,7 +71,7 @@ export async function apiRequest<T>({
   try {
     const response = await uni.request({
       url: `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`,
-      method,
+      method: method as NonNullable<UniApp.RequestOptions['method']>,
       data,
       timeout: 15_000,
       header: {
