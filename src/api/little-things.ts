@@ -162,7 +162,12 @@ export const uploadLittleThingImage = (filePath: string): Promise<{ id: string }
         }
         reject(new Error(uploadErrorMessage(data)))
       },
-      fail: () => reject(new Error('图片上传失败，请检查网络')),
+      fail: (error) => {
+        const detail = error.errMsg || ''
+        reject(new Error(/file|path/i.test(detail)
+          ? '图片文件已失效，请重新选择'
+          : '图片上传失败，请检查网络'))
+      },
     })
   })
 }

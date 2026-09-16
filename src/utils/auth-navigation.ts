@@ -9,6 +9,8 @@ const protectedRouteTargets: Record<string, LoginTarget> = {
   '/pages/suggestion/index': 'suggestion',
   '/pages/suggestion/list': 'suggestionAdmin',
   '/pages/record/detail': 'archive',
+  '/pages/reactions/index': 'archive',
+  '/pages/profile/edit': 'profile',
 }
 
 let guardInstalled = false

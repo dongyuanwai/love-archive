@@ -33,8 +33,20 @@
       "style": { "navigationBarTitleText": "我的" }
     },
     {
+      "path": "pages/profile/edit",
+      "style": { "navigationBarTitleText": "个人信息" }
+    },
+    {
+      "path": "pages/update-records/index",
+      "style": { "navigationBarTitleText": "更新与共建" }
+    },
+    {
       "path": "pages/record/detail",
       "style": { "navigationBarTitleText": "心情详情" }
+    },
+    {
+      "path": "pages/reactions/index",
+      "style": { "navigationBarTitleText": "消息" }
     },
     {
       "path": "pages/binding/index",

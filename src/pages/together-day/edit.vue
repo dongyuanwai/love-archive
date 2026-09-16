@@ -90,7 +90,7 @@ const clear = () => {
       <text class="duration-card__label">我们已经在一起</text>
       <view v-if="duration" class="duration-card__value">
         <text>{{ duration.years }}</text><text class="duration-card__unit">年</text>
-        <text>{{ duration.months }}</text><text class="duration-card__unit">月</text>
+        <text>{{ duration.months }}</text><text class="duration-card__unit">个月</text>
         <text>{{ duration.days }}</text><text class="duration-card__unit">天</text>
       </view>
       <text v-if="duration" class="duration-card__total">今天是彼此相伴的第 {{ duration.totalDays }} 天</text>

@@ -4,6 +4,8 @@ import { onLoad } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
 import LoadingIndicator from '@/components/LoadingIndicator.vue'
 import MoodMark from '@/components/MoodMark.vue'
+import ReceivedReaction from '@/components/ReceivedReaction.vue'
+import { useMessageNoticesStore } from '@/stores/message-notices'
 import { useArchiveStore } from '@/stores/archive'
 import { formatDateTime } from '@/utils/date'
 import { deleteMood, getMoodDetail } from '@/api/moods'
@@ -14,6 +16,7 @@ import { useAppShare } from '@/utils/share'
 useAppShare()
 
 const store = useArchiveStore()
+const messageNotices = useMessageNoticesStore()
 const recordId = ref('')
 const comment = ref('')
 const editingCommentId = ref('')
@@ -26,6 +29,10 @@ const reactionLoading = ref(false)
 const commentSaving = ref(false)
 const commentDeletingId = ref('')
 const deletingRecord = ref(false)
+const hasReceivedReaction = computed(() => !detailError.value && record.value?.authorId === 'me'
+  && record.value.visibility === 'partner' && Boolean(store.activeRelationship)
+  && record.value.relationshipId === store.activeRelationship?.id
+  && (record.value.mood === 'happy' ? record.value.likedByPartner : record.value.huggedByPartner))
 
 const previewImages = (index: number) => {
   const urls = record.value?.images.map((image) => image.url).filter(Boolean) || []
@@ -48,6 +55,9 @@ const loadDetail = async () => {
   detailError.value = ''
   try {
     store.upsertRecord(await getMoodDetail(recordId.value, store.user.id))
+    void messageNotices.markRecordRead(recordId.value).catch(() => {
+      // 已读同步失败不应阻塞心情详情展示，下次进入消息页会重新加载状态。
+    })
   } catch (error) {
     detailError.value = error instanceof Error ? error.message : '心情详情加载失败'
   } finally {
@@ -221,6 +231,10 @@ const toggleReaction = async () => {
       <view class="visibility"><AppIcon :name="record.visibility === 'private' ? 'lock' : 'heart'" :size="14" /><text>{{ record.visibility === 'private' ? '仅自己可见' : `我和 ${store.activeRelationship?.partnerName || 'TA'} 可见` }}</text></view>
     </view>
 
+    <view v-if="hasReceivedReaction" class="received-reaction">
+      <ReceivedReaction :mood="record.mood" :partner-name="store.activeRelationship?.partnerName || 'TA'" />
+    </view>
+
     <view v-if="record.authorId === 'partner'" class="reaction-card card">
       <button
         class="reaction"
@@ -294,6 +308,7 @@ const toggleReaction = async () => {
 </template>
 
 <style scoped lang="scss">
+.received-reaction { margin-top: 24rpx; }
 .detail-card { padding: 30rpx; }
 .detail-sync { margin-bottom: 10rpx; }
 .detail-card--happy { background: linear-gradient(145deg, #fff, #fff3e9); }

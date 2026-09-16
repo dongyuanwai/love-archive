@@ -15,7 +15,18 @@ const category = ref('全部')
 const sheet = ref<'ideas' | 'edit' | 'complete' | 'detail' | ''>('')
 const selectedId = ref('')
 const selected = computed(() => things.items.find((item) => item.id === selectedId.value))
-const form = reactive({ title: '', category: '日常陪伴' as LittleThingCategory, plannedDate: '', note: '', visibleToPartner: false, completedDate: todayString(), memory: '', images: [] as string[], ideaId: '' })
+const form = reactive({
+  title: '',
+  category: '日常陪伴' as LittleThingCategory,
+  plannedDate: '',
+  note: '',
+  visibleToPartner: false,
+  completedDate: todayString(),
+  memory: '',
+  images: [] as string[],
+  imageIds: [] as string[],
+  ideaId: '',
+})
 const busy = ref(false)
 const posterSharing = ref(false)
 const shareItemId = ref('')
@@ -86,7 +97,12 @@ const openDetail = (item: LittleThing) => { selectedId.value = item.id; sheet.va
 const openCompletion = (item: LittleThing) => {
   discardPhotos()
   selectedId.value = item.id
-  Object.assign(form, { completedDate: item.completedDate || todayString(), memory: item.memory, images: [...item.images] })
+  Object.assign(form, {
+    completedDate: item.completedDate || todayString(),
+    memory: item.memory,
+    images: [...item.images],
+    imageIds: [...item.imageIds],
+  })
   sheet.value = 'complete'
 }
 const chooseImages = async () => {
@@ -107,6 +123,7 @@ const chooseImages = async () => {
       const saved = await uni.saveFile({ tempFilePath: file.path })
       if (pageClosed || imageOwner !== archive.user.id) { removeLocalImage(saved.savedFilePath); break }
       form.images.push(saved.savedFilePath)
+      form.imageIds.push('')
       temporarySavedPaths.add(saved.savedFilePath)
     }
   } catch (error) {
@@ -114,9 +131,11 @@ const chooseImages = async () => {
   } finally { busy.value = false }
   // #endif
 }
-const removeDraftImage = (path: string) => {
+const removeDraftImage = (index: number) => {
   if (busy.value) return
-  form.images = form.images.filter((image) => image !== path)
+  const [path] = form.images.splice(index, 1)
+  form.imageIds.splice(index, 1)
+  if (!path) return
   if (temporarySavedPaths.delete(path)) removeLocalImage(path)
 }
 const preview = (urls: string[], current: string) => uni.previewImage({ urls, current })
@@ -658,14 +677,12 @@ onShareAppMessage((options) => {
 const saveCompletion = async () => {
   if (busy.value || !login() || !selected.value) return
   if (!form.completedDate || form.completedDate > todayString()) return toast('完成日期不能晚于今天')
-  const current = selected.value
   const pendingImageIds: string[] = []
   busy.value = true
   try {
     const imageIds: string[] = []
-    for (const path of form.images) {
-      const existingIndex = current.images.indexOf(path)
-      const existingId = existingIndex >= 0 ? current.imageIds[existingIndex] : undefined
+    for (const [index, path] of form.images.entries()) {
+      const existingId = form.imageIds[index]
       if (existingId) imageIds.push(existingId)
       else {
         const uploaded = await uploadLittleThingImage(path)
@@ -806,7 +823,7 @@ const writeMood = (item: LittleThing) => {
             <text class="field-label">完成日期</text><picker mode="date" :value="form.completedDate" :end="todayString()" @change="form.completedDate = $event.detail.value"><view class="date-field"><AppIcon name="calendar" :size="18" /><text>{{ formatDate(form.completedDate) }}</text><AppIcon name="chevron" :size="12" /></view></picker>
             <text class="field-label">留一句感受 <text class="optional">选填</text></text><textarea v-model="form.memory" maxlength="1000" class="textarea" placeholder="最想记住的，是哪一个瞬间？" /><text class="count">{{ form.memory.length }}/1000</text>
             <text class="field-label">那一天的照片 <text class="optional">{{ form.images.length }}/3 · 单张不超过3MB</text></text>
-            <view class="photos photos--edit"><view v-for="image in form.images" :key="image" class="photo"><image :src="image" mode="aspectFill" @tap="preview(form.images, image)" /><view class="photo__remove" aria-label="移除照片" @tap="removeDraftImage(image)">×</view></view><view v-if="form.images.length < 3" class="photo-add" role="button" @tap="chooseImages"><AppIcon name="plus" :size="26" /><text>添加照片</text></view></view>
+            <view class="photos photos--edit"><view v-for="(image, index) in form.images" :key="form.imageIds[index] || image" class="photo"><image :src="image" mode="aspectFill" @tap="preview(form.images, image)" /><view class="photo__remove" aria-label="移除照片" @tap="removeDraftImage(index)">×</view></view><view v-if="form.images.length < 3" class="photo-add" role="button" @tap="chooseImages"><AppIcon name="plus" :size="26" /><text>添加照片</text></view></view>
             <LoadingIndicator v-if="busy" text="正在保存照片…" compact />
             <view class="action action--primary save" :class="{ disabled: busy }" role="button" @tap="saveCompletion">{{ busy ? '照片处理中…' : '收藏这份回忆' }}</view>
           </template>

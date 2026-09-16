@@ -190,7 +190,7 @@ const completeRegistration = async () => {
 .login-head__title { display: block; margin-top: 18rpx; font-size: 48rpx; font-weight: 750; }
 .login-head__desc { display: block; margin-top: 15rpx; color: #746663; font-size: 24rpx; line-height: 1.7; }
 .login-card { padding: 42rpx 30rpx 30rpx; text-align: center; }
-.login-mark { display: flex; width: 112rpx; height: 112rpx; margin: 0 auto; align-items: center; justify-content: center; border-radius: 38rpx; background: #edf7ef; color: #43845a; }
+.login-mark { display: flex; width: 112rpx; height: 112rpx; margin: 0 auto; align-items: center; justify-content: center; border-radius: 38rpx; background: #fff0e8; color: #c96f61; }
 .login-card__title { display: block; margin-top: 24rpx; font-size: 30rpx; font-weight: 750; }
 .login-card__desc { display: block; max-width: 500rpx; margin: 12rpx auto 0; color: #847672; font-size: 22rpx; line-height: 1.65; }
 .avatar-picker { display: flex; width: 142rpx; height: 142rpx; margin: 30rpx auto 0; padding: 0; overflow: hidden; align-items: center; justify-content: center; border: 2rpx dashed #e6c8bd; border-radius: 44rpx; background: #fff8f3; color: #a86d61; }
@@ -202,7 +202,7 @@ const completeRegistration = async () => {
 .nickname-field { display: flex; min-height: 92rpx; margin-top: 26rpx; padding: 0 24rpx; align-items: center; border: 2rpx solid #eee2dc; border-radius: 26rpx; background: #fff; text-align: left; }
 .nickname-field__label { flex: 0 0 88rpx; color: #514541; font-size: 24rpx; font-weight: 700; }
 .nickname-field__input { min-width: 0; height: 92rpx; flex: 1; color: #352d2b; font-size: 25rpx; }
-.login-button { width: 100%; min-height: 92rpx; margin-top: 28rpx; border-radius: 27rpx; background: #39a866; color: #fff; font-size: 29rpx; font-weight: 700; box-shadow: 0 12rpx 24rpx rgba(57,168,102,.18); }
+.login-button { width: 100%; min-height: 92rpx; margin-top: 28rpx; border-radius: 27rpx; background: #d87263; color: #fff; font-size: 29rpx; font-weight: 700; box-shadow: 0 12rpx 24rpx rgba(185,91,78,.22); }
 .login-button[disabled] { opacity: .65; }
 .login-tip { display: block; margin-top: 16rpx; color: #948681; font-size: 20rpx; text-align: center; }
 .privacy-note { display: flex; gap: 9rpx; margin-top: 24rpx; align-items: center; justify-content: center; color: #948681; font-size: 20rpx; }
