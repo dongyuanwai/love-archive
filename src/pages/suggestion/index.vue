@@ -9,6 +9,7 @@ import { useAppShare } from '@/utils/share'
 useAppShare()
 
 const MAX_LENGTH = 1000
+const ADMIN_WECHAT_ID = 'dzy0360'
 const type = ref<SuggestionType>('ISSUE')
 const content = ref('')
 const submitting = ref(false)
@@ -48,6 +49,19 @@ const submit = async () => {
   } finally {
     submitting.value = false
   }
+}
+
+const copyAdminWechat = () => {
+  uni.setClipboardData({
+    data: ADMIN_WECHAT_ID,
+    showToast: false,
+    success: () => {
+      uni.showToast({ title: '微信号已复制', icon: 'success' })
+    },
+    fail: () => {
+      uni.showToast({ title: '复制失败，请手动输入微信号', icon: 'none' })
+    },
+  })
 }
 </script>
 
@@ -95,6 +109,18 @@ const submit = async () => {
     >
       {{ submitting ? '正在送出…' : isIssue ? '提交问题反馈' : '送出建议' }}
     </button>
+
+    <view class="contact-section">
+      <text class="contact-section__label">需要进一步沟通？</text>
+      <view class="contact-card card" hover-class="contact-card--pressed" @tap="copyAdminWechat">
+        <view class="contact-card__icon"><AppIcon name="comment" :size="23" /></view>
+        <view class="contact-card__copy">
+          <text class="contact-card__title">联系管理员</text>
+          <text class="contact-card__desc">点击复制微信号，前往微信搜索添加</text>
+        </view>
+        <view class="contact-card__action">复制</view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -215,5 +241,85 @@ const submit = async () => {
   background: #e8d9d4;
   color: #aa9b97;
   box-shadow: none;
+}
+
+.contact-section {
+  margin-top: 34rpx;
+}
+
+.contact-section__label {
+  display: block;
+  margin: 0 2rpx 14rpx;
+  color: #766864;
+  font-size: 23rpx;
+  font-weight: 700;
+}
+
+.contact-card {
+  display: flex;
+  min-height: 124rpx;
+  padding: 24rpx 22rpx;
+  align-items: center;
+  border: 1rpx solid rgba(216, 114, 99, 0.14);
+  background: linear-gradient(145deg, #fffdfa, #fff4ef);
+}
+
+.contact-card--pressed {
+  opacity: 0.76;
+}
+
+.contact-card__icon {
+  display: flex;
+  width: 66rpx;
+  height: 66rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 21rpx;
+  background: #f8ded5;
+  color: #aa5d51;
+}
+
+.contact-card__copy {
+  min-width: 0;
+  flex: 1;
+  margin-left: 18rpx;
+}
+
+.contact-card__title,
+.contact-card__desc {
+  display: block;
+}
+
+.contact-card__title {
+  color: #493c39;
+  font-size: 27rpx;
+  font-weight: 750;
+}
+
+.contact-card__desc {
+  margin-top: 7rpx;
+  overflow: hidden;
+  color: #8b7b77;
+  font-size: 20rpx;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contact-card__action {
+  display: flex;
+  height: 54rpx;
+  margin-left: 16rpx;
+  padding: 0 18rpx;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999rpx;
+  background: #f6dfd7;
+  color: #a85b50;
+  font-size: 21rpx;
+  font-weight: 700;
+  line-height: 1;
 }
 </style>
