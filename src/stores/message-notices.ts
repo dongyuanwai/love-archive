@@ -87,7 +87,7 @@ export const useMessageNoticesStore = defineStore('message-notices', () => {
   }
 
   const markRecordRead = async (recordId: string) => {
-    const recordMessages = items.value.filter((item) => item.recordId === recordId && !item.isRead)
+    const recordMessages = items.value.filter((item) => item.recordId && item.recordId === recordId && !item.isRead)
     await Promise.all(recordMessages.map((item) => markRead(item)))
   }
 

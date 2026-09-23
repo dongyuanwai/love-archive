@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/components/AppIcon.vue'
-import { updateAcknowledgements, updateRecords } from '@/data/update-records'
+import { updateRecords } from '@/data/update-records'
 import { useAppShare } from '@/utils/share'
 
 useAppShare()
@@ -27,11 +27,6 @@ const previousRecords = updateRecords.slice(1)
         </view>
       </view>
       <text class="thanks-card__desc">谢谢你们愿意留下声音，让一些小小的想法真正发生。</text>
-      <view class="thanks-names">
-        <view v-for="nickname in updateAcknowledgements" :key="nickname" class="thanks-name">
-          <text>@{{ nickname }}</text>
-        </view>
-      </view>
     </view>
 
     <view class="updates-section-head">
@@ -106,8 +101,6 @@ const previousRecords = updateRecords.slice(1)
 .thanks-card__eyebrow { color: #b86b5e; font-size: 19rpx; font-weight: 700; letter-spacing: 2rpx; }
 .thanks-card__title { margin-top: 5rpx; color: #483936; font-size: 31rpx; font-weight: 750; }
 .thanks-card__desc { position: relative; z-index: 1; margin-top: 22rpx; color: #796965; font-size: 22rpx; line-height: 1.65; }
-.thanks-names { position: relative; z-index: 1; display: flex; gap: 14rpx; margin-top: 24rpx; flex-wrap: wrap; }
-.thanks-name { display: flex; min-height: 56rpx; padding: 0 22rpx; align-items: center; justify-content: center; border: 1rpx solid rgba(194, 105, 91, .22); border-radius: 999rpx; background: rgba(255, 255, 255, .78); color: #a85449; font-size: 23rpx; font-weight: 750; box-shadow: 0 7rpx 18rpx rgba(129, 75, 66, .06); }
 .updates-section-head { display: flex; margin-top: 42rpx; padding: 0 2rpx 18rpx; align-items: flex-end; justify-content: space-between; }
 .updates-section-head__title { color: #403633; font-size: 32rpx; font-weight: 750; }
 .updates-section-head__desc { color: #9a8984; font-size: 20rpx; }

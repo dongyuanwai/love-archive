@@ -2,7 +2,11 @@
   "pages": [
     {
       "path": "pages/index/index",
-      "style": { "navigationBarTitleText": "爱恋存档", "onReachBottomDistance": 120 }
+      "style": { "navigationBarTitleText": "爱恋存档", "navigationStyle": "custom", "onReachBottomDistance": 120 }
+    },
+    {
+      "path": "pages/diary/index",
+      "style": { "navigationBarTitleText": "心情日记", "onReachBottomDistance": 120 }
     },
     {
       "path": "pages/little-things/index",

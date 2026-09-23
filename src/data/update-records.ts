@@ -8,6 +8,17 @@ export interface UpdateRecord {
 // 仅保存在前端。发布新功能时，将最新记录添加到数组顶部即可。
 export const updateRecords: UpdateRecord[] = [
   {
+    date: '2026年9月23日',
+    title: '给两个人一个特别的首页',
+    summary: '情侣特别版上线，把属于你们的故事放在第一眼看见的位置。',
+    items: [
+      '新增情侣特别版首页，集中展示头像、相伴时长、消息和最近的重要日子',
+      '支持在旧版首页与情侣特别版之间自由切换，双方可以保留各自的选择',
+      '支持上传自定义封面，并可拖动、缩放和预览后再保存',
+      '优化封面缓存与切换效果，减少页面切换和更换图片时的闪烁',
+    ],
+  },
+  {
     date: '2026年9月16日',
     title: '让每一次回应都有回声',
     summary: '个人资料与消息体验更加完整。',
@@ -58,5 +69,3 @@ export const updateRecords: UpdateRecord[] = [
     ],
   },
 ]
-
-export const updateAcknowledgements = ['00', '姐姐', '濡洱']

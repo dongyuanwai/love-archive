@@ -11,10 +11,13 @@ const notices = useMessageNoticesStore()
 onShow(() => { void notices.load(!notices.loaded) })
 onReachBottom(() => { void notices.loadMore() })
 
-const title = (item: MessageNotice) => item.kind === 'comment'
-  ? `${item.partnerName} 回复了你的心情`
-  : `${item.partnerName} ${item.reactionType === 'celebrate' ? '在为你开心' : '抱了抱你'}`
+const title = (item: MessageNotice) => item.kind === 'cover'
+  ? `${item.partnerName} 为你们换了新封面`
+  : item.kind === 'comment'
+    ? `${item.partnerName} 回复了你的心情`
+    : `${item.partnerName} ${item.reactionType === 'celebrate' ? '在为你开心' : '抱了抱你'}`
 const description = (item: MessageNotice) => {
+  if (item.kind === 'cover') return 'TA 邀请你切换到情侣特别版查看。'
   if (item.kind === 'comment') return item.messageContent
   return item.reactionType === 'celebrate'
     ? '这一刻的快乐，有人和你一起分享。'
@@ -26,7 +29,11 @@ const openMood = async (item: MessageNotice) => {
   } catch (error) {
     uni.showToast({ title: error instanceof Error ? error.message : '消息状态更新失败', icon: 'none' })
   }
-  uni.navigateTo({ url: `/pages/record/detail?id=${encodeURIComponent(item.recordId)}` })
+  if (item.kind === 'cover') {
+    uni.switchTab({ url: '/pages/index/index' })
+    return
+  }
+  if (item.recordId) uni.navigateTo({ url: `/pages/record/detail?id=${encodeURIComponent(item.recordId)}` })
 }
 
 const markAllRead = async () => {
@@ -62,8 +69,8 @@ const markAllRead = async () => {
         :key="`${item.kind}:${item.id}`"
         class="reaction-item card"
         :class="[
-          { 'reaction-item--read': item.isRead, 'reaction-item--comment': item.kind === 'comment' },
-          `reaction-item--${item.mood}`,
+          { 'reaction-item--read': item.isRead, 'reaction-item--comment': item.kind === 'comment', 'reaction-item--cover': item.kind === 'cover' },
+          item.mood ? `reaction-item--${item.mood}` : '',
         ]"
         role="button"
         hover-class="pressed"
@@ -72,7 +79,7 @@ const markAllRead = async () => {
         <view class="reaction-item__top">
           <view class="reaction-item__icon">
             <AppIcon
-              :name="item.kind === 'comment' ? 'comment' : item.mood === 'happy' ? 'heart' : 'hug'"
+              :name="item.kind === 'cover' ? 'notification' : item.kind === 'comment' ? 'comment' : item.mood === 'happy' ? 'heart' : 'hug'"
               :size="24"
               :filled="item.kind === 'reaction' && item.mood === 'happy'"
             />
@@ -87,14 +94,14 @@ const markAllRead = async () => {
         </view>
 
         <view class="reaction-item__quote">
-          <text class="reaction-item__quote-label">你记录的这一刻</text>
-          <text class="reaction-item__excerpt">{{ item.moodContent || '这一刻的心情' }}</text>
+          <text class="reaction-item__quote-label">{{ item.kind === 'cover' ? 'TA 分享的新封面' : '你记录的这一刻' }}</text>
+          <text class="reaction-item__excerpt">{{ item.kind === 'cover' ? '切换到情侣特别版后即可查看，你的首页不会被自动切换。' : item.moodContent || '这一刻的心情' }}</text>
         </view>
 
         <view class="reaction-item__footer">
           <text class="reaction-item__date">{{ formatDateTime(item.createdAt) }}</text>
           <view class="reaction-item__detail">
-            <text>查看详情</text>
+            <text>{{ item.kind === 'cover' ? '去首页' : '查看详情' }}</text>
             <AppIcon name="chevron" :size="13" />
           </view>
         </view>
@@ -137,6 +144,7 @@ const markAllRead = async () => {
 .reaction-item__icon { display: flex; width: 62rpx; height: 62rpx; flex: none; align-items: center; justify-content: center; border-radius: 20rpx; background: #fce6d7; color: #b8725a; }
 .reaction-item--sad .reaction-item__icon { background: #e4edf4; color: #6d8ba3; }
 .reaction-item--comment .reaction-item__icon { background: #f5e3df; color: #aa675b; }
+.reaction-item--cover .reaction-item__icon { background: #f9e8df; color: #b66f5e; }
 .reaction-item__heading { min-width: 0; flex: 1; }
 .reaction-item__title-row { display: flex; min-width: 0; gap: 9rpx; align-items: center; }
 .reaction-item__title { overflow: hidden; color: #694b43; font-size: 26rpx; font-weight: 700; line-height: 36rpx; text-overflow: ellipsis; white-space: nowrap; }
@@ -145,6 +153,7 @@ const markAllRead = async () => {
 .reaction-item__description { overflow: hidden; margin-top: 2rpx; color: #917b72; font-size: 19rpx; line-height: 28rpx; text-overflow: ellipsis; white-space: nowrap; }
 .reaction-item__quote { margin-top: 19rpx; padding: 16rpx 18rpx 17rpx; border-left: 5rpx solid #e9a58d; border-radius: 5rpx 15rpx 15rpx 5rpx; background: #fff6f0; }
 .reaction-item--sad .reaction-item__quote { border-left-color: #92adc2; background: #f1f6f9; }
+.reaction-item--cover .reaction-item__quote { border-left-color: #d58b78; background: #fff4ee; }
 .reaction-item__quote-label { margin-bottom: 5rpx; color: #b18475; font-size: 18rpx; line-height: 25rpx; }
 .reaction-item--sad .reaction-item__quote-label { color: #7d95a8; }
 .reaction-item__excerpt { display: -webkit-box; overflow: hidden; color: #694f47; font-size: 22rpx; line-height: 33rpx; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }

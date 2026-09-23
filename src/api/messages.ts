@@ -4,10 +4,11 @@ import { apiRequest } from './request'
 
 interface ApiMessage {
   id: string
-  kind: 'REACTION' | 'COMMENT'
+  kind: 'REACTION' | 'COMMENT' | 'COVER'
   reactionType?: 'CELEBRATE' | 'HUG'
   label?: string
   commentContent?: string
+  messageContent?: string
   createdAt: string
   isRead: boolean
   actor: {
@@ -15,7 +16,7 @@ interface ApiMessage {
     nickname: string
     avatarUrl: string | null
   }
-  mood: {
+  mood?: {
     id: string
     mood: 'HAPPY' | 'SAD'
     emotion: string
@@ -40,24 +41,38 @@ export interface MessagePage {
   pagination: ApiMessagePage['pagination']
 }
 
-const toMessageNotice = (item: ApiMessage): MessageNotice => ({
-  id: item.id,
-  kind: item.kind === 'COMMENT' ? 'comment' : 'reaction',
-  recordId: item.mood.id,
-  mood: item.mood.mood === 'HAPPY' ? 'happy' : 'sad',
-  partnerName: item.actor.nickname || 'TA',
-  partnerAvatarUrl: resolveAssetUrl(item.actor.avatarUrl),
-  messageContent: item.kind === 'COMMENT'
-    ? item.commentContent || '回复了你的心情'
-    : item.label || (item.reactionType === 'CELEBRATE' ? '为你开心' : '抱抱'),
-  moodContent: item.mood.content,
-  recordDate: item.mood.recordDate.slice(0, 10),
-  createdAt: item.createdAt,
-  isRead: item.isRead,
-  reactionType: item.reactionType
-    ? (item.reactionType === 'CELEBRATE' ? 'celebrate' : 'hug')
-    : undefined,
-})
+const toMessageNotice = (item: ApiMessage): MessageNotice => {
+  if (item.kind === 'COVER') {
+    return {
+      id: item.id,
+      kind: 'cover',
+      partnerName: item.actor.nickname || 'TA',
+      partnerAvatarUrl: resolveAssetUrl(item.actor.avatarUrl),
+      messageContent: item.messageContent || 'TA 为你们换了一张情侣特别版封面',
+      createdAt: item.createdAt,
+      isRead: item.isRead,
+    }
+  }
+  if (!item.mood) throw new Error('消息缺少心情信息')
+  return {
+    id: item.id,
+    kind: item.kind === 'COMMENT' ? 'comment' : 'reaction',
+    recordId: item.mood.id,
+    mood: item.mood.mood === 'HAPPY' ? 'happy' : 'sad',
+    partnerName: item.actor.nickname || 'TA',
+    partnerAvatarUrl: resolveAssetUrl(item.actor.avatarUrl),
+    messageContent: item.kind === 'COMMENT'
+      ? item.commentContent || '回复了你的心情'
+      : item.label || (item.reactionType === 'CELEBRATE' ? '为你开心' : '抱抱'),
+    moodContent: item.mood.content,
+    recordDate: item.mood.recordDate.slice(0, 10),
+    createdAt: item.createdAt,
+    isRead: item.isRead,
+    reactionType: item.reactionType
+      ? (item.reactionType === 'CELEBRATE' ? 'celebrate' : 'hug')
+      : undefined,
+  }
+}
 
 export async function listMessages(options: {
   page?: number
