@@ -471,8 +471,9 @@ watch([owner, range], () => { void loadReport(true) })
 
     <view class="section-heading calendar-heading">
       <view><text class="section-title">情绪日历</text><text class="section-desc">按月回看每一种心情</text></view>
-      <view class="timeline-link" role="button" hover-class="month-nav--pressed" @tap="openTimeline">
-        <text>时光轴</text><AppIcon name="chevron" :size="14" />
+      <view class="timeline-link" role="button" aria-label="打开时光轴" hover-class="timeline-link--pressed" @tap="openTimeline">
+        <view class="timeline-link__photos" aria-hidden="true" />
+        <text>时光轴</text><AppIcon name="chevron" :size="15" color="#fff8ed" />
       </view>
     </view>
     <view class="calendar-card card">
@@ -604,7 +605,25 @@ watch([owner, range], () => { void loadReport(true) })
 .stat-value,.stat-label{display:block}.stat-value{margin-top:16rpx;font-size:31rpx;font-weight:750}.stat-label{margin-top:5rpx;color:#938480;font-size:21rpx}
 .calendar-heading { margin-top: 28rpx; }
 .owner-switch { margin-top: 0; }
-.timeline-link { display: flex; align-items: center; gap: 6rpx; padding: 14rpx 18rpx; border-radius: 20rpx; color: #99594f; font-size: 24rpx; }
+.timeline-link {
+  display: flex; flex-shrink: 0; align-items: center; gap: 12rpx;
+  min-height: 84rpx; padding: 0 20rpx 0 24rpx; border-radius: 24rpx;
+  background: linear-gradient(115deg, #ad5148, #964139);
+  box-shadow: 0 5rpx 12rpx rgba(150, 65, 57, .18);
+  color: #fffaf3; font-size: 28rpx; font-weight: 700;
+}
+.timeline-link--pressed { transform: translateY(2rpx); box-shadow: none; }
+.timeline-link__photos { position: relative; width: 44rpx; height: 42rpx; }
+.timeline-link__photos::before, .timeline-link__photos::after {
+  content: ''; position: absolute; width: 29rpx; height: 32rpx; border-radius: 3rpx;
+}
+.timeline-link__photos::before { left: 2rpx; top: 2rpx; transform: rotate(-16deg); background: #ebbbb0; }
+.timeline-link__photos::after {
+  left: 11rpx; top: 6rpx; transform: rotate(9deg); box-sizing: border-box;
+  border: 3rpx solid #fff8e9; border-bottom-width: 7rpx;
+  background: radial-gradient(circle at 72% 28%, #fff4cf 0 2rpx, transparent 3rpx),
+    linear-gradient(150deg, #eaae86 54%, #965d54 55%);
+}
 .calendar-legend { justify-content: flex-end; margin-top: 18rpx; gap: 10rpx; font-size: 19rpx; }
 .calendar-legend__item { gap: 7rpx; padding: 9rpx 13rpx; border: 1rpx solid transparent; border-radius: 999rpx; line-height: 1; }
 .calendar-legend__item--happy { border-color: #f3d6c0; background: #fff0e3; color: #a76848; }

@@ -100,6 +100,15 @@ export async function apiRequest<T>({
     )
   } catch (error) {
     if (error instanceof ApiError) throw error
+    const networkMessage = error && typeof error === 'object' && 'errMsg' in error
+      ? String(error.errMsg)
+      : error instanceof Error ? error.message : '未知网络错误'
+    console.warn('[API 网络请求失败]', {
+      method,
+      path,
+      baseUrl: API_BASE_URL,
+      errMsg: networkMessage,
+    })
     throw new ApiError('无法连接服务器，请确认后端已经启动')
   }
 }
