@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MoodRecord } from '@/types/domain'
-import { formatDateTime } from '@/utils/date'
+import { formatDateTime, formatRecordDate } from '@/utils/date'
 import AppIcon from './AppIcon.vue'
 import MoodMark from './MoodMark.vue'
 import { useArchiveStore } from '@/stores/archive'
@@ -33,7 +33,7 @@ const previewImages = (record: MoodRecord, index: number) => {
             <text v-if="record.isBackfilled" class="tag">补记</text>
             <AppIcon v-if="record.visibility === 'private'" name="lock" :size="13" color="#897875" />
           </view>
-          <text class="record__time">{{ formatDateTime(record.createdAt) }}</text>
+          <text class="record__time">{{ record.isBackfilled ? formatRecordDate(record.recordDate) : formatDateTime(record.createdAt) }}</text>
         </view>
       </view>
       <view class="emotion-chip" :class="`emotion-chip--${record.mood}`">

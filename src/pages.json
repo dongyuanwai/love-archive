@@ -33,6 +33,10 @@
       "style": { "navigationBarTitleText": "情绪回顾" }
     },
     {
+      "path": "pages/insights/timeline",
+      "style": { "navigationBarTitleText": "时光轴", "backgroundColor": "#FCF7F3", "onReachBottomDistance": 160 }
+    },
+    {
       "path": "pages/profile/index",
       "style": { "navigationBarTitleText": "我的" }
     },

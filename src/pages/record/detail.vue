@@ -7,7 +7,7 @@ import MoodMark from '@/components/MoodMark.vue'
 import ReceivedReaction from '@/components/ReceivedReaction.vue'
 import { useMessageNoticesStore } from '@/stores/message-notices'
 import { useArchiveStore } from '@/stores/archive'
-import { formatDateTime } from '@/utils/date'
+import { formatDateTime, formatRecordDate } from '@/utils/date'
 import { deleteMood, getMoodDetail } from '@/api/moods'
 import { addReaction, removeReaction } from '@/api/reactions'
 import { createComment, deleteComment as requestDeleteComment, editComment as requestEditComment } from '@/api/comments'
@@ -195,7 +195,7 @@ const toggleReaction = async () => {
       <view class="detail-card__top">
         <view class="author">
           <view class="avatar" :class="{ 'avatar--partner': record.authorId === 'partner' }"><image v-if="record.authorAvatarUrl || (record.authorId === 'me' && store.user.avatarUrl)" class="avatar__image" :src="record.authorAvatarUrl || store.user.avatarUrl" mode="aspectFill" /><text v-else>{{ record.authorName.slice(-1) }}</text></view>
-          <view><text class="author__name">{{ record.authorName }}</text><text class="record-time">{{ formatDateTime(record.createdAt) }}</text></view>
+          <view><text class="author__name">{{ record.authorName }}</text><text class="record-time">{{ record.isBackfilled ? formatRecordDate(record.recordDate) : formatDateTime(record.createdAt) }}</text></view>
         </view>
         <view v-if="record.authorId === 'me'" class="record-owner-actions">
           <view class="record-owner-action" :class="{ 'record-owner-action--disabled': deletingRecord }" hover-class="record-owner-action--hover" role="button" aria-label="编辑心情" @tap="openEditMood">
@@ -211,7 +211,7 @@ const toggleReaction = async () => {
       <view class="mood-center">
         <MoodMark :mood="record.mood" size="large" />
         <text class="mood-center__label">{{ record.mood === 'happy' ? '开心' : '难过' }} · {{ record.emotion }}</text>
-        <text v-if="record.isBackfilled" class="backfill">补记于 {{ record.recordDate }}</text>
+        <text v-if="record.isBackfilled" class="backfill">补记时间：{{ formatDateTime(record.createdAt) }}</text>
       </view>
       <text class="detail-content">{{ record.content }}</text>
       <view

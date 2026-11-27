@@ -5,6 +5,7 @@ export type LoginTarget = 'archive' | 'create' | 'anniversary' | 'anniversaryEdi
 const userStorageKey = 'love-archive:test-new-user'
 
 const protectedRouteTargets: Record<string, LoginTarget> = {
+  '/pages/insights/timeline': 'insights',
   '/pages/binding/index': 'binding',
   '/pages/suggestion/index': 'suggestion',
   '/pages/suggestion/list': 'suggestionAdmin',

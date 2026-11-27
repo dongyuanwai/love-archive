@@ -71,6 +71,9 @@ const calendarMonthLabel = computed(() => {
   return `${year}年${Number(month)}月`
 })
 const canGoToNextMonth = computed(() => calendarMonth.value < currentMonth)
+const openTimeline = () => uni.navigateTo({
+  url: `/pages/insights/timeline?month=${calendarMonth.value}&owner=${owner.value}`,
+})
 
 interface CalendarDay {
   day: string
@@ -468,9 +471,8 @@ watch([owner, range], () => { void loadReport(true) })
 
     <view class="section-heading calendar-heading">
       <view><text class="section-title">情绪日历</text><text class="section-desc">按月回看每一种心情</text></view>
-      <view class="calendar-legend">
-        <view class="calendar-legend__item calendar-legend__item--happy"><MoodMark mood="happy" size="tiny" /><text>开心</text></view>
-        <view class="calendar-legend__item calendar-legend__item--sad"><MoodMark mood="sad" size="tiny" /><text>难过</text></view>
+      <view class="timeline-link" role="button" hover-class="month-nav--pressed" @tap="openTimeline">
+        <text>时光轴</text><AppIcon name="chevron" :size="14" />
       </view>
     </view>
     <view class="calendar-card card">
@@ -517,6 +519,10 @@ watch([owner, range], () => { void loadReport(true) })
           </view>
         </view>
       </template>
+      <view class="calendar-legend">
+        <view class="calendar-legend__item calendar-legend__item--happy"><MoodMark mood="happy" size="tiny" /><text>开心</text></view>
+        <view class="calendar-legend__item calendar-legend__item--sad"><MoodMark mood="sad" size="tiny" /><text>难过</text></view>
+      </view>
       <view v-if="calendarLoading" class="calendar-loading"><LoadingIndicator text="正在翻阅这个月…" compact /></view>
     </view>
 
@@ -598,7 +604,8 @@ watch([owner, range], () => { void loadReport(true) })
 .stat-value,.stat-label{display:block}.stat-value{margin-top:16rpx;font-size:31rpx;font-weight:750}.stat-label{margin-top:5rpx;color:#938480;font-size:21rpx}
 .calendar-heading { margin-top: 28rpx; }
 .owner-switch { margin-top: 0; }
-.calendar-legend { gap: 10rpx; font-size: 19rpx; }
+.timeline-link { display: flex; align-items: center; gap: 6rpx; padding: 14rpx 18rpx; border-radius: 20rpx; color: #99594f; font-size: 24rpx; }
+.calendar-legend { justify-content: flex-end; margin-top: 18rpx; gap: 10rpx; font-size: 19rpx; }
 .calendar-legend__item { gap: 7rpx; padding: 9rpx 13rpx; border: 1rpx solid transparent; border-radius: 999rpx; line-height: 1; }
 .calendar-legend__item--happy { border-color: #f3d6c0; background: #fff0e3; color: #a76848; }
 .calendar-legend__item--sad { border-color: #d3e0ea; background: #e9f0f6; color: #5e7890; }
