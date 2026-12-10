@@ -6,6 +6,7 @@ import AppIcon from '@/components/AppIcon.vue'
 import LoadingIndicator from '@/components/LoadingIndicator.vue'
 import RecordCard from '@/components/RecordCard.vue'
 import HomeOverview from '@/components/HomeOverview.vue'
+import HomeWorkBreakEntry from '@/components/HomeWorkBreakEntry.vue'
 import { useAnniversaryStore } from '@/stores/anniversary'
 import { useArchiveStore } from '@/stores/archive'
 import { useLittleThingsStore } from '@/stores/little-things'
@@ -15,7 +16,8 @@ import { acceptRelationshipInvite, createRelationshipInvite, getCurrentRelations
 import { addReaction, removeReaction } from '@/api/reactions'
 import { getMoodDetail } from '@/api/moods'
 import { ApiError } from '@/api/request'
-const props = withDefaults(defineProps<{ overview?: boolean }>(), { overview: true })
+import type { WorkBreakCounts } from '@/utils/work-breaks'
+const props = withDefaults(defineProps<{ overview?: boolean; workBreakCounts?: WorkBreakCounts | null }>(), { overview: true, workBreakCounts: null })
 
 const store = useArchiveStore()
 const messageNotices = useMessageNoticesStore()
@@ -327,6 +329,9 @@ watch(filter, (value) => {
       @little-things="goLittleThings"
     />
 
+    <view v-if="overview" class="home-work-break-slot">
+      <HomeWorkBreakEntry :counts="workBreakCounts" />
+    </view>
     <view v-if="overview" class="home-reactions">
       <MessageInbox
         compact
@@ -418,6 +423,7 @@ watch(filter, (value) => {
 <style scoped lang="scss">
 .archive-page { padding: 20rpx 30rpx calc(184rpx + env(safe-area-inset-bottom)); background: linear-gradient(170deg, #fbecef 0, #fcf3ee 400rpx, #fbf8f4 850rpx, #fbf8f4 100%); }
 .diary-create { display: flex; min-height: 72rpx; gap: 8rpx; align-items: center; justify-content: center; color: #a46052; font-size: 24rpx; }
+.home-work-break-slot { margin: 20rpx 0 24rpx; }
 .home-reactions { margin: 24rpx 0 28rpx; }
 .feed-heading { display: flex; gap: 16rpx; align-items: center; justify-content: space-between; }
 .feed-heading .section-title { margin: 0; color: #4b3733; font-size: 32rpx; letter-spacing: 0; }

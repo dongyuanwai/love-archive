@@ -11,3 +11,8 @@ export const USE_DEV_WECHAT_LOGIN =
 
 export const DEV_WECHAT_USER =
   import.meta.env.VITE_DEV_WECHAT_USER?.trim() || 'local-user'
+
+const isolateLocalLogin = import.meta.env.DEV && USE_DEV_WECHAT_LOGIN &&
+  /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(API_BASE_URL)
+
+export const sessionStorageKey = (key: string) => isolateLocalLogin ? `${key}:local` : key

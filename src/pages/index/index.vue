@@ -1,20 +1,34 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { onReachBottom, onReady, onResize, onShow } from '@dcloudio/uni-app'
+import { onHide, onReachBottom, onReady, onResize, onShow, onUnload } from '@dcloudio/uni-app'
 import ArchiveHome from '@/components/ArchiveHome.vue'
 import PersonalizedHome from '@/components/PersonalizedHome.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import { useArchiveStore } from '@/stores/archive'
+import { useWorkBreaksStore } from '@/stores/work-breaks'
 import { readHomeVersion, saveHomeVersion, type HomeVersion } from '@/utils/home-appearance'
 import { syncTabBarSelection } from '@/utils/tab-bar'
 import { useAppShare } from '@/utils/share'
+import { millisecondsUntilWorkBreakDayEnds, readTodayWorkBreakCounts } from '@/utils/work-breaks'
 
 useAppShare()
 const archive = useArchiveStore()
+const workBreaks = useWorkBreaksStore()
 const version = ref<HomeVersion>(readHomeVersion(archive.user.id))
 const classicHome = ref<InstanceType<typeof ArchiveHome> | null>(null)
 const modernHome = ref<InstanceType<typeof PersonalizedHome> | null>(null)
 const homeMenuVisible = ref(false)
+const localWorkBreakCounts = ref(readTodayWorkBreakCounts())
+const workBreakCounts = computed(() => workBreaks.userId ? workBreaks.today?.counts ?? null : localWorkBreakCounts.value)
+let workBreakMidnightTimer: ReturnType<typeof setTimeout> | undefined
+const stopWorkBreakRefresh = () => { clearTimeout(workBreakMidnightTimer) }
+const refreshWorkBreakCount = () => {
+  const useServerDate = Boolean(workBreaks.userId)
+  if (useServerDate) void workBreaks.refresh().catch(() => undefined)
+  else localWorkBreakCounts.value = readTodayWorkBreakCounts()
+  stopWorkBreakRefresh()
+  workBreakMidnightTimer = setTimeout(refreshWorkBreakCount, millisecondsUntilWorkBreakDayEnds(useServerDate))
+}
 
 // 自定义导航让背景延伸至状态栏；交互区域仍避开真实胶囊位置。
 const readNavigationLayout = () => {
@@ -57,12 +71,15 @@ const switchVersion = () => {
 
 onShow(() => {
   homeMenuVisible.value = false
+  refreshWorkBreakCount()
   version.value = readHomeVersion(archive.user.id)
   updateNavigationLayout()
   syncTabBarSelection()
   if (version.value === 'classic') classicHome.value?.refresh()
   else modernHome.value?.refresh()
 })
+onHide(stopWorkBreakRefresh)
+onUnload(stopWorkBreakRefresh)
 onReachBottom(() => {
   if (version.value === 'classic') void classicHome.value?.loadMoreRecords()
 })
@@ -102,8 +119,8 @@ const openCoverPicker = () => {
         </view>
       </view>
     </view>
-    <ArchiveHome v-if="version === 'classic'" ref="classicHome" />
-    <PersonalizedHome v-else ref="modernHome" :top-inset="topInset" />
+    <ArchiveHome v-if="version === 'classic'" ref="classicHome" :work-break-counts="workBreakCounts" />
+    <PersonalizedHome v-else ref="modernHome" :top-inset="topInset" :work-break-counts="workBreakCounts" />
 
     <view v-if="homeMenuVisible" class="home-actions-mask" @touchmove.stop.prevent @tap="homeMenuVisible = false">
       <view class="home-actions" :style="{ top: `${topInset + 8}px` }" @tap.stop>

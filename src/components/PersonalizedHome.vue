@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 import HomeCoverEditor from './HomeCoverEditor.vue'
 import HomeCoverBackground from './HomeCoverBackground.vue'
+import HomeWorkBreakEntry from './HomeWorkBreakEntry.vue'
 import { useArchiveStore } from '@/stores/archive'
 import { useAnniversaryStore } from '@/stores/anniversary'
 import { useLittleThingsStore } from '@/stores/little-things'
@@ -13,6 +14,7 @@ import {
   uploadRelationshipCover,
 } from '@/api/relationships'
 import { ApiError } from '@/api/request'
+import type { WorkBreakCounts } from '@/utils/work-breaks'
 import { getTogetherDayDuration } from '@/utils/together-day'
 import {
   anniversaryKindLabels,
@@ -21,7 +23,7 @@ import {
 } from '@/utils/anniversary'
 import { createDefaultHomeCover, readHomeCover, saveHomeCover, type HomeCover } from '@/utils/home-appearance'
 
-withDefaults(defineProps<{ topInset?: number }>(), { topInset: 0 })
+withDefaults(defineProps<{ topInset?: number; workBreakCounts?: WorkBreakCounts | null }>(), { topInset: 0, workBreakCounts: null })
 
 const archive = useArchiveStore()
 const anniversaries = useAnniversaryStore()
@@ -388,6 +390,9 @@ defineExpose({ refresh, openCoverPicker: changeCover })
         </view>
       </view>
 
+      <view class="personal-work-break-slot">
+        <HomeWorkBreakEntry :counts="workBreakCounts" compact />
+      </view>
       <view class="nearest-day" role="button" aria-label="查看重要日子" hover-class="home-pressed" @tap="openAnniversary">
         <view class="nearest-day__icon"><AppIcon name="calendar" :size="23" /></view>
         <view v-if="anniversaries.nearestLoading && !anniversaries.nearestLoaded && archive.user.isLoggedIn" class="nearest-day__loading" aria-label="正在加载重要日子">
@@ -484,6 +489,7 @@ defineExpose({ refresh, openCoverPicker: changeCover })
 .feature-entry__title, .feature-entry__caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feature-entry__title { color: #60483e; font-size: 25rpx; font-weight: 650; }
 .feature-entry__caption { margin-top: 5rpx; color: #8b7467; font-size: 19rpx; }
+.personal-work-break-slot { margin-top: 14rpx; }
 .nearest-day { display: flex; min-height: 104rpx; gap: 15rpx; margin-top: 14rpx; padding: 14rpx 17rpx; align-items: center; border: 1rpx solid rgba(229, 207, 195, .82); border-radius: 26rpx; background: rgba(255, 252, 249, .96); color: #a77666; box-shadow: 0 7rpx 25rpx rgba(112, 74, 56, .045); box-sizing: border-box; }
 .nearest-day__icon { display: flex; width: 62rpx; height: 62rpx; flex: none; align-items: center; justify-content: center; border-radius: 20rpx; background: linear-gradient(145deg, #fcece4, #f8ddd1); color: #af6858; }
 .nearest-day__copy, .nearest-day__loading { flex: 1; min-width: 0; }

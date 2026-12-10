@@ -3,10 +3,11 @@ import { resolveAssetUrl } from '@/utils/assets'
 import type { MoodKind, MoodRecord, Relationship, UserProfile, Visibility } from '@/types/domain'
 import { todayString } from '@/utils/date'
 import { clearTokens, getAccessToken } from '@/api/token'
+import { sessionStorageKey } from '@/config/env'
 import type { CurrentRelationshipResponse, RelationshipInvite } from '@/api/relationships'
 
-const userStorageKey = 'love-archive:test-new-user'
-const inviteStorageKey = 'love-archive:relationship-invite'
+const userStorageKey = sessionStorageKey('love-archive:test-new-user')
+const inviteStorageKey = sessionStorageKey('love-archive:relationship-invite')
 const defaultUser: UserProfile = { name: '微信用户', initial: '微', avatarUrl: '', isLoggedIn: false }
 const createEmptyRelationship = (): Relationship => ({
   id: '', partnerName: '', partnerInitial: '', partnerAvatarUrl: '', startedAt: '', active: false,

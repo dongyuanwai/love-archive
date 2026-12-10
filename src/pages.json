@@ -45,6 +45,14 @@
       "style": { "navigationBarTitleText": "个人信息" }
     },
     {
+      "path": "pages/work-breaks/index",
+      "style": {
+        "navigationBarTitleText": "摸鱼一下",
+        "navigationBarBackgroundColor": "#EDF3EF",
+        "backgroundColor": "#EDF3EF"
+      }
+    },
+    {
       "path": "pages/update-records/index",
       "style": { "navigationBarTitleText": "更新与共建" }
     },

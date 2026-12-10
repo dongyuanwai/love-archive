@@ -89,10 +89,9 @@ const loginWithWechat = async () => {
   if (!agreed.value || loginLoading.value) return
   loginLoading.value = true
   try {
-    const wechatCode = await getWechatCode()
     const loginCode = USE_DEV_WECHAT_LOGIN
       ? `dev:${DEV_WECHAT_USER}`
-      : wechatCode
+      : await getWechatCode()
     const result = await requestWechatLogin(loginCode)
     if (result.requiresProfile) {
       pendingUser.value = result.user

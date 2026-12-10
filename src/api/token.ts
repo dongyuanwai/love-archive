@@ -1,5 +1,7 @@
-export const ACCESS_TOKEN_KEY = 'love-archive:access-token'
-export const REFRESH_TOKEN_KEY = 'love-archive:refresh-token'
+import { sessionStorageKey } from '@/config/env'
+
+export const ACCESS_TOKEN_KEY = sessionStorageKey('love-archive:access-token')
+export const REFRESH_TOKEN_KEY = sessionStorageKey('love-archive:refresh-token')
 
 export const getAccessToken = () =>
   String(uni.getStorageSync(ACCESS_TOKEN_KEY) || '')

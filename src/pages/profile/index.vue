@@ -48,6 +48,7 @@ const goBinding = () => uni.navigateTo({ url: '/pages/binding/index' })
 const goSuggestion = () => openItem({ path: '/pages/suggestion/index' })
 const goSuggestionManagement = () => openItem({ path: '/pages/suggestion/list' })
 const goUpdateRecords = () => openItem({ path: '/pages/update-records/index' })
+const goWorkBreaks = () => openItem({ path: '/pages/work-breaks/index' })
 const goLogin = () => uni.navigateTo({ url: '/pages/login/index?target=profile' })
 const openProfileDetails = () => {
   if (!store.user.isLoggedIn) {
@@ -139,6 +140,17 @@ const logout = () => {
         <AppIcon name="chevron" :size="18" color="#a69591" />
       </view>
     </template>
+
+    <view class="menu card">
+      <view class="menu-row" role="button" hover-class="menu-row--pressed" @tap="goWorkBreaks">
+        <view class="menu-icon"><text aria-hidden="true">🐟</text></view>
+        <view class="menu-copy">
+          <text class="menu-label">摸鱼一下</text>
+          <text class="menu-desc">给上班间隙的小歇记一笔</text>
+        </view>
+        <AppIcon name="chevron" :size="18" color="#a69591" />
+      </view>
+    </view>
 
     <view v-if="store.user.isLoggedIn" class="menu card">
       <button class="menu-row" @tap="goSuggestion">
