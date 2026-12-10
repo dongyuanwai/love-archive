@@ -4,6 +4,7 @@ import { onHide, onShow, onUnload } from '@dcloudio/uni-app'
 import { getPartnerWorkBreakToday, type PartnerWorkBreakToday } from '@/api/work-breaks'
 import { useWorkBreaksStore } from '@/stores/work-breaks'
 import { todayString } from '@/utils/date'
+import { useAppShare } from '@/utils/share'
 import {
   emptyWorkBreakCounts,
   millisecondsUntilWorkBreakDayEnds,
@@ -12,11 +13,18 @@ import {
   todayWorkBreakInShanghai,
   workBreakActions as actions,
   workBreakIcon as actionIcon,
+  workBreaksPath,
   workBreaksStorageKey,
   type BreakAction,
   type BreakKey,
   type DailyBreaks,
 } from '@/utils/work-breaks'
+
+useAppShare({
+  title: '摸鱼一下｜上班间隙，给自己歇一会儿',
+  path: workBreaksPath,
+  imageUrl: '/static/icons/work-breaks/resting-fish.png',
+})
 
 interface StickerFlight {
   token: number

@@ -4,7 +4,7 @@ const shareTitle = '爱恋存档｜愿每一种心情，都被温柔看见'
 const sharePath = '/pages/index/index'
 const shareImageUrl = '/static/icons/anniversary-kinds/relationship-active.png'
 
-export const useAppShare = () => {
+export const useAppShare = ({ title = shareTitle, path = sharePath, imageUrl = shareImageUrl } = {}) => {
   onShow(() => {
     // #ifdef MP-WEIXIN
     uni.showShareMenu({
@@ -14,14 +14,14 @@ export const useAppShare = () => {
   })
 
   onShareAppMessage(() => ({
-    title: shareTitle,
-    path: sharePath,
-    imageUrl: shareImageUrl,
+    title,
+    path,
+    imageUrl,
   }))
 
   onShareTimeline(() => ({
-    title: shareTitle,
+    title,
     query: '',
-    imageUrl: shareImageUrl,
+    imageUrl,
   }))
 }
