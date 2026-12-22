@@ -1,5 +1,7 @@
+import { isShow } from './mood-entries'
+
 interface TabBarInstance {
-  setData(data: { selected: number } | { sheetOpen: boolean; createMenuVisible: false }): void
+  setData(data: { selected: number; isShow: boolean } | { sheetOpen: boolean; createMenuVisible: false }): void
 }
 
 interface PageWithTabBar {
@@ -28,7 +30,7 @@ const updateTabBar = (apply: (tabBar: TabBarInstance, selected: number) => void)
 }
 
 export const syncTabBarSelection = () => {
-  updateTabBar((bar, selected) => bar.setData({ selected }))
+  updateTabBar((bar, selected) => bar.setData({ selected, isShow: isShow.value }))
 }
 
 export const setTabBarSheetOpen = (sheetOpen: boolean) => {

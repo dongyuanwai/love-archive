@@ -16,8 +16,10 @@ import { acceptRelationshipInvite, createRelationshipInvite, getCurrentRelations
 import { addReaction, removeReaction } from '@/api/reactions'
 import { getMoodDetail } from '@/api/moods'
 import { ApiError } from '@/api/request'
+import { isShow } from '@/utils/mood-entries'
 import type { WorkBreakCounts } from '@/utils/work-breaks'
 const props = withDefaults(defineProps<{ overview?: boolean; workBreakCounts?: WorkBreakCounts | null }>(), { overview: true, workBreakCounts: null })
+const showMoodFeed = computed(() => !props.overview || isShow.value)
 
 const store = useArchiveStore()
 const messageNotices = useMessageNoticesStore()
@@ -108,6 +110,7 @@ const updateCachedRecord = (record: MoodRecord) => {
 }
 
 const loadRecords = async (scope: ArchiveFilter = filter.value, showLoading = true) => {
+  if (!showMoodFeed.value) return
   if (!store.user.isLoggedIn) {
     resetFeeds()
     store.replaceRecords([])
@@ -161,7 +164,7 @@ const loadPageContext = async () => {
 const loadMoreRecords = async () => {
   const scope = filter.value
   const feed = feeds[scope]
-  if (!store.user.isLoggedIn || feed.loading || feed.loadingMore || feed.items.length >= feed.total) return
+  if (!showMoodFeed.value || !store.user.isLoggedIn || feed.loading || feed.loadingMore || feed.items.length >= feed.total) return
   const requestId = feedRequestIds[scope]
   const userId = store.user.id
   feed.loadingMore = true
@@ -204,6 +207,9 @@ const refresh = () => {
   void loadPageContext()
 }
 onMounted(refresh)
+watch(showMoodFeed, (visible) => {
+  if (visible) void loadRecords(filter.value, !activeFeed.value.loaded)
+})
 onUnmounted(() => {
   contextRequestId += 1
   filterKeys.forEach((key) => { feedRequestIds[key] += 1 })
@@ -341,82 +347,84 @@ watch(filter, (value) => {
       />
     </view>
 
-    <view class="feed-heading">
-      <text class="section-title">心情存档</text>
-      <text v-if="overview" class="feed-heading__note">把日常，慢慢写成回忆</text>
-      <view v-else class="diary-create" role="button" hover-class="heading-action--pressed" @tap="goCreate"><AppIcon name="plus" :size="18" /><text>记录心情</text></view>
-    </view>
-    <view class="feed-tabs" role="tablist" aria-label="筛选心情">
-      <view
-        v-for="option in filters"
-        :key="option.value"
-        class="feed-tab"
-        :class="{ 'feed-tab--active': filter === option.value }"
-        role="tab"
-        :aria-selected="filter === option.value"
-        hover-class="heading-action--pressed"
-        @tap="filter = option.value"
-      ><text>{{ option.label }}</text><view class="feed-tab__indicator" /></view>
-    </view>
+    <template v-if="showMoodFeed">
+      <view class="feed-heading">
+        <text class="section-title">心情存档</text>
+        <text v-if="overview" class="feed-heading__note">把日常，慢慢写成回忆</text>
+        <view v-else class="diary-create" role="button" hover-class="heading-action--pressed" @tap="goCreate"><AppIcon name="plus" :size="18" /><text>记录心情</text></view>
+      </view>
+      <view class="feed-tabs" role="tablist" aria-label="筛选心情">
+        <view
+          v-for="option in filters"
+          :key="option.value"
+          class="feed-tab"
+          :class="{ 'feed-tab--active': filter === option.value }"
+          role="tab"
+          :aria-selected="filter === option.value"
+          hover-class="heading-action--pressed"
+          @tap="filter = option.value"
+        ><text>{{ option.label }}</text><view class="feed-tab__indicator" /></view>
+      </view>
 
-    <view v-if="isUnboundPartnerView" class="partner-invite-empty card">
-      <view class="partner-invite-empty__icon"><AppIcon name="link" :size="27" /></view>
-      <text class="partner-invite-empty__title">邀请 TA 一起收藏心情</text>
-      <text class="partner-invite-empty__desc">绑定后，这里会出现 TA 在绑定期间与你分享的心情。以前的记录不会自动公开。</text>
-      <view class="binding-mode">
-        <button :class="{ active: bindingMode === 'invite' }" @tap="bindingMode = 'invite'">邀请 TA</button>
-        <button :class="{ active: bindingMode === 'enter' }" @tap="bindingMode = 'enter'">输入邀请码</button>
-      </view>
-      <template v-if="bindingMode === 'invite'">
-        <view class="invite-code-box">
-          <text class="invite-code-box__label">你的专属邀请码</text>
-          <text v-if="store.inviteCode" class="invite-code-box__value">{{ store.inviteCode }}</text>
-          <text v-else-if="inviteLoading" class="invite-code-box__status">正在生成邀请码…</text>
-          <text v-else class="invite-code-box__status">{{ inviteError || '暂时没有可用邀请码' }}</text>
-          <text class="invite-code-box__tip">邀请码 24 小时内有效，仅能使用一次</text>
+      <view v-if="isUnboundPartnerView" class="partner-invite-empty card">
+        <view class="partner-invite-empty__icon"><AppIcon name="link" :size="27" /></view>
+        <text class="partner-invite-empty__title">邀请 TA 一起收藏心情</text>
+        <text class="partner-invite-empty__desc">绑定后，这里会出现 TA 在绑定期间与你分享的心情。以前的记录不会自动公开。</text>
+        <view class="binding-mode">
+          <button :class="{ active: bindingMode === 'invite' }" @tap="bindingMode = 'invite'">邀请 TA</button>
+          <button :class="{ active: bindingMode === 'enter' }" @tap="bindingMode = 'enter'">输入邀请码</button>
         </view>
-        <button v-if="store.inviteCode" class="invite-copy" @tap="copyInviteCode">复制邀请码</button>
-        <button v-else class="invite-copy" :loading="inviteLoading" :disabled="inviteLoading" @tap="ensureInviteCode">生成邀请码</button>
-        <button class="invite-secondary" :loading="inviteLoading" :disabled="inviteLoading" @tap="regenerateInvite">重新生成</button>
-      </template>
-      <template v-else>
-        <view class="invite-enter-box">
-          <text class="invite-code-box__label">输入 TA 发来的邀请码</text>
-          <input v-model="inviteInput" class="invite-code-input" type="number" maxlength="6" placeholder="例如 083726" confirm-type="done" @confirm="acceptInvite" />
-          <text class="invite-code-box__tip">绑定前的记录不会自动向对方公开</text>
-        </view>
-        <button class="invite-copy" :loading="bindingLoading" :disabled="bindingLoading" @tap="acceptInvite">确认并绑定</button>
-      </template>
-    </view>
-    <view v-else-if="records.length" class="feed" :class="{ 'feed--refreshing': recordsLoading }">
-      <RecordCard v-for="record in records" :key="record.id" :record="record" :responding="respondingId === record.id" @respond="respondToMood" @open="openRecord" />
-      <view class="feed-footer">
-        <LoadingIndicator v-if="loadingMore" text="正在打开更早的心情…" compact />
-        <button v-else-if="loadMoreError" @tap="loadMoreRecords">加载失败，点击重试</button>
-        <text v-else-if="showListEnd">已经看完所有心情了</text>
+        <template v-if="bindingMode === 'invite'">
+          <view class="invite-code-box">
+            <text class="invite-code-box__label">你的专属邀请码</text>
+            <text v-if="store.inviteCode" class="invite-code-box__value">{{ store.inviteCode }}</text>
+            <text v-else-if="inviteLoading" class="invite-code-box__status">正在生成邀请码…</text>
+            <text v-else class="invite-code-box__status">{{ inviteError || '暂时没有可用邀请码' }}</text>
+            <text class="invite-code-box__tip">邀请码 24 小时内有效，仅能使用一次</text>
+          </view>
+          <button v-if="store.inviteCode" class="invite-copy" @tap="copyInviteCode">复制邀请码</button>
+          <button v-else class="invite-copy" :loading="inviteLoading" :disabled="inviteLoading" @tap="ensureInviteCode">生成邀请码</button>
+          <button class="invite-secondary" :loading="inviteLoading" :disabled="inviteLoading" @tap="regenerateInvite">重新生成</button>
+        </template>
+        <template v-else>
+          <view class="invite-enter-box">
+            <text class="invite-code-box__label">输入 TA 发来的邀请码</text>
+            <input v-model="inviteInput" class="invite-code-input" type="number" maxlength="6" placeholder="例如 083726" confirm-type="done" @confirm="acceptInvite" />
+            <text class="invite-code-box__tip">绑定前的记录不会自动向对方公开</text>
+          </view>
+          <button class="invite-copy" :loading="bindingLoading" :disabled="bindingLoading" @tap="acceptInvite">确认并绑定</button>
+        </template>
       </view>
-    </view>
-    <view v-else-if="recordsLoading" class="feed feed-skeleton" aria-label="正在加载心情存档">
-      <view v-for="item in 2" :key="item" class="record-skeleton card home-skeleton">
-        <view class="record-skeleton__head">
-          <view class="skeleton-record-author"><view class="skeleton-block skeleton-record-avatar" /><view><view class="skeleton-block skeleton-line skeleton-record-name" /><view class="skeleton-block skeleton-line skeleton-record-time" /></view></view>
-          <view class="skeleton-block skeleton-record-chip" />
+      <view v-else-if="records.length" class="feed" :class="{ 'feed--refreshing': recordsLoading }">
+        <RecordCard v-for="record in records" :key="record.id" :record="record" :responding="respondingId === record.id" @respond="respondToMood" @open="openRecord" />
+        <view class="feed-footer">
+          <LoadingIndicator v-if="loadingMore" text="正在打开更早的心情…" compact />
+          <button v-else-if="loadMoreError" @tap="loadMoreRecords">加载失败，点击重试</button>
+          <text v-else-if="showListEnd">已经看完所有心情了</text>
         </view>
-        <view class="skeleton-block skeleton-line skeleton-record-content skeleton-record-content--long" />
-        <view class="skeleton-block skeleton-line skeleton-record-content" />
-        <view class="record-skeleton__footer"><view class="skeleton-block skeleton-record-action" /><view class="skeleton-block skeleton-record-action skeleton-record-action--wide" /></view>
       </view>
-    </view>
-    <view v-else-if="recordsError" class="empty-state card">
-      <text class="empty-state__title">心情存档暂时没有打开</text>
-      <text class="empty-state__desc">{{ recordsError }}</text>
-      <button class="retry-button" @tap="loadRecords()">重新加载</button>
-    </view>
-    <view v-else class="empty-state card">
-      <text class="empty-state__title">这里还没有心情</text>
-      <text class="empty-state__desc">不需要写得完美，留下此刻就很好。</text>
-      <button class="empty-create" @tap="goCreate">{{ store.user.isLoggedIn ? '记录第一条心情' : '先试着记录此刻' }}</button>
-    </view>
+      <view v-else-if="recordsLoading" class="feed feed-skeleton" aria-label="正在加载心情存档">
+        <view v-for="item in 2" :key="item" class="record-skeleton card home-skeleton">
+          <view class="record-skeleton__head">
+            <view class="skeleton-record-author"><view class="skeleton-block skeleton-record-avatar" /><view><view class="skeleton-block skeleton-line skeleton-record-name" /><view class="skeleton-block skeleton-line skeleton-record-time" /></view></view>
+            <view class="skeleton-block skeleton-record-chip" />
+          </view>
+          <view class="skeleton-block skeleton-line skeleton-record-content skeleton-record-content--long" />
+          <view class="skeleton-block skeleton-line skeleton-record-content" />
+          <view class="record-skeleton__footer"><view class="skeleton-block skeleton-record-action" /><view class="skeleton-block skeleton-record-action skeleton-record-action--wide" /></view>
+        </view>
+      </view>
+      <view v-else-if="recordsError" class="empty-state card">
+        <text class="empty-state__title">心情存档暂时没有打开</text>
+        <text class="empty-state__desc">{{ recordsError }}</text>
+        <button class="retry-button" @tap="loadRecords()">重新加载</button>
+      </view>
+      <view v-else class="empty-state card">
+        <text class="empty-state__title">这里还没有心情</text>
+        <text class="empty-state__desc">不需要写得完美，留下此刻就很好。</text>
+        <button class="empty-create" @tap="goCreate">{{ store.user.isLoggedIn ? '记录第一条心情' : '先试着记录此刻' }}</button>
+      </view>
+    </template>
   </view>
 </template>
 

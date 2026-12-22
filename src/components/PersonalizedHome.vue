@@ -14,6 +14,7 @@ import {
   uploadRelationshipCover,
 } from '@/api/relationships'
 import { ApiError } from '@/api/request'
+import { isShow } from '@/utils/mood-entries'
 import type { WorkBreakCounts } from '@/utils/work-breaks'
 import { getTogetherDayDuration } from '@/utils/together-day'
 import {
@@ -378,7 +379,7 @@ defineExpose({ refresh, openCoverPicker: changeCover })
       </view>
 
       <view class="feature-entries">
-        <view class="feature-entry" role="button" aria-label="打开心情日记" hover-class="home-pressed" @tap="openDiary">
+        <view v-if="isShow" class="feature-entry" role="button" aria-label="打开心情日记" hover-class="home-pressed" @tap="openDiary">
           <view class="feature-entry__icon"><AppIcon name="document" :size="25" /></view>
           <view class="feature-entry__copy"><text class="feature-entry__title">心情日记</text><text class="feature-entry__caption">收藏彼此的心情</text></view>
           <AppIcon name="chevron" :size="11" />

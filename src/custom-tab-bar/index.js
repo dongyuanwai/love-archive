@@ -3,6 +3,7 @@ Component({
     selected: 0,
     sheetOpen: false,
     createMenuVisible: false,
+    isShow: false,
     color: '#8B7E7A',
     selectedColor: '#D87263',
     list: [
@@ -77,6 +78,7 @@ Component({
     keepCreateMenuOpen() {},
     chooseCreateType(event) {
       const target = event.currentTarget.dataset.target
+      if (target === 'mood' && !this.data.isShow) return
       const url = target === 'anniversary'
         ? '/pages/anniversary/edit'
         : target === 'littleThings'
