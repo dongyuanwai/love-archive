@@ -1,6 +1,7 @@
 Component({
   data: {
     selected: 0,
+    sheetOpen: false,
     createMenuVisible: false,
     color: '#8B7E7A',
     selectedColor: '#D87263',
@@ -41,7 +42,7 @@ Component({
       this.syncSelected()
     },
     hide() {
-      this.setData({ createMenuVisible: false })
+      this.setData({ createMenuVisible: false, sheetOpen: false })
     },
   },
   methods: {

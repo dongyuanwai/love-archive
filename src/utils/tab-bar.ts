@@ -1,5 +1,5 @@
 interface TabBarInstance {
-  setData(data: { selected: number }): void
+  setData(data: { selected: number } | { sheetOpen: boolean; createMenuVisible: false }): void
 }
 
 interface PageWithTabBar {
@@ -14,7 +14,7 @@ const tabRoutes = [
   'pages/profile/index',
 ]
 
-export const syncTabBarSelection = () => {
+const updateTabBar = (apply: (tabBar: TabBarInstance, selected: number) => void) => {
   const pages = getCurrentPages()
   const page = pages[pages.length - 1] as unknown as PageWithTabBar | undefined
   if (!page?.route || typeof page.getTabBar !== 'function') return
@@ -22,7 +22,15 @@ export const syncTabBarSelection = () => {
   const selected = tabRoutes.indexOf(page.route.replace(/^\//, ''))
   if (selected < 0) return
 
-  const update = (tabBar?: TabBarInstance) => tabBar?.setData({ selected })
+  const update = (tabBar?: TabBarInstance) => { if (tabBar) apply(tabBar, selected) }
   const tabBar = page.getTabBar(update)
   update(tabBar)
+}
+
+export const syncTabBarSelection = () => {
+  updateTabBar((bar, selected) => bar.setData({ selected }))
+}
+
+export const setTabBarSheetOpen = (sheetOpen: boolean) => {
+  updateTabBar(bar => bar.setData({ sheetOpen, createMenuVisible: false }))
 }

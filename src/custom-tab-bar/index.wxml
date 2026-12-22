@@ -65,7 +65,7 @@
   </view>
 </view>
 
-<view class="tab-bar">
+<view wx:if="{{!sheetOpen}}" class="tab-bar">
   <block wx:for="{{list}}" wx:key="pagePath">
     <view
       class="tab-bar__item"

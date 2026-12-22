@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { onShareAppMessage, onShareTimeline, onShow } from '@dcloudio/uni-app'
+import { onHide, onShareAppMessage, onShareTimeline, onShow } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
+import CalendarDaySheet from '@/components/CalendarDaySheet.vue'
 import LoadingIndicator from '@/components/LoadingIndicator.vue'
 import MoodMark from '@/components/MoodMark.vue'
 import SegmentControl from '@/components/SegmentControl.vue'
@@ -11,7 +12,7 @@ import { getInsightSummary, type InsightPeriod, type InsightSubject, type Insigh
 import { getCurrentRelationship } from '@/api/relationships'
 import type { MoodKind } from '@/types/domain'
 import { todayString } from '@/utils/date'
-import { syncTabBarSelection } from '@/utils/tab-bar'
+import { setTabBarSheetOpen, syncTabBarSelection } from '@/utils/tab-bar'
 
 const defaultShareImage = '/static/icons/anniversary-kinds/relationship-active.png'
 const shareHomePath = '/pages/index/index'
@@ -31,7 +32,13 @@ const importantDayCount = ref<number | null>(null)
 const importantDayCountUserId = ref('')
 const currentMonth = todayString().slice(0, 7)
 const calendarMonth = ref(currentMonth)
+const selectedDate = ref('')
+const closeDay = () => { selectedDate.value = '' }
+watch(selectedDate, date => setTabBarSheetOpen(Boolean(date)), { flush: 'sync' })
+onHide(closeDay)
+watch([owner, calendarMonth, () => store.user.id, () => store.user.isLoggedIn, () => store.activeRelationship?.id], closeDay)
 let calendarRequestId = 0
+let reportRequestId = 0
 const ownerOptions = computed(() => [
   { label: '我的情绪', value: 'mine' },
   ...(store.activeRelationship ? [{ label: `${store.activeRelationship.partnerName} 的情绪`, value: 'partner' }] : []),
@@ -72,12 +79,18 @@ const calendarMonthLabel = computed(() => {
 })
 const canGoToNextMonth = computed(() => calendarMonth.value < currentMonth)
 const openTimeline = () => uni.navigateTo({
-  url: `/pages/insights/timeline?month=${calendarMonth.value}&owner=${owner.value}`,
+  url: `/pages/insights/timeline?month=${calendarMonth.value}`,
 })
 
 interface CalendarDay {
   day: string
+  date: string
   mood: MoodKind | ''
+}
+
+const openDay = (item: CalendarDay) => {
+  if (!item.mood || !store.user.isLoggedIn || calendarLoading.value || reportShowLoading.value) return
+  selectedDate.value = item.date
 }
 
 const days = computed(() => {
@@ -86,11 +99,11 @@ const days = computed(() => {
   const month = (selectedMonth || 1) - 1
   const daysInMonth = new Date(year, month + 1, 0).getDate()
   const mondayOffset = (new Date(year, month, 1).getDay() + 6) % 7
-  const cells: CalendarDay[] = Array.from({ length: mondayOffset }, () => ({ day: '', mood: '' }))
+  const cells: CalendarDay[] = Array.from({ length: mondayOffset }, () => ({ day: '', date: '', mood: '' }))
   for (let day = 1; day <= daysInMonth; day++) {
     const dateString = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
     const item = calendarSummary.value?.calendar.find((entry) => entry.date === dateString)
-    cells.push({ day: String(day), mood: item && item.happy + item.sad ? (item.happy >= item.sad ? 'happy' : 'sad') : '' })
+    cells.push({ day: String(day), date: dateString, mood: item && item.happy + item.sad ? (item.happy >= item.sad ? 'happy' : 'sad') : '' })
   }
   return cells
 })
@@ -353,8 +366,13 @@ const onCalendarMonthChange = (event: { detail: { value: string } }) => {
 }
 
 const loadReport = async (showLoading = true, refreshImportantDays = false) => {
+  const requestId = ++reportRequestId
+  const calendarId = ++calendarRequestId
+  calendarLoading.value = false
+  if (calendarSummary.value?.subject !== owner.value) calendarSummary.value = null
   if (!store.user.isLoggedIn) {
     summary.value = null
+    calendarSummary.value = null
     importantDayCount.value = null
     importantDayCountUserId.value = ''
     return
@@ -369,6 +387,7 @@ const loadReport = async (showLoading = true, refreshImportantDays = false) => {
   reportError.value = ''
   try {
     const current = await getCurrentRelationship()
+    if (requestId !== reportRequestId) return
     store.setCurrentRelationship(current)
     if (owner.value === 'partner' && !current.active) owner.value = 'mine'
     const importantDaysRequest = refreshImportantDays || importantDayCount.value === null
@@ -379,24 +398,29 @@ const loadReport = async (showLoading = true, refreshImportantDays = false) => {
       getInsightSummary('month', owner.value, calendarMonth.value),
       importantDaysRequest,
     ])
+    if (requestId !== reportRequestId) return
     if (reportResult.status === 'rejected') throw reportResult.reason
     summary.value = reportResult.value
-    if (calendarResult.status === 'fulfilled') {
-      calendarSummary.value = calendarResult.value
-      calendarError.value = ''
-    } else {
-      calendarSummary.value = null
-      calendarError.value = calendarResult.reason instanceof Error ? calendarResult.reason.message : '月份加载失败'
+    if (calendarId === calendarRequestId) {
+      if (calendarResult.status === 'fulfilled') {
+        calendarSummary.value = calendarResult.value
+        calendarError.value = ''
+      } else {
+        calendarSummary.value = null
+        calendarError.value = calendarResult.reason instanceof Error ? calendarResult.reason.message : '月份加载失败'
+      }
     }
     if (importantDaysResult.status === 'fulfilled' && importantDaysResult.value) {
       importantDayCount.value = importantDaysResult.value.pagination.total
     }
   } catch (error) {
-    reportError.value = error instanceof Error ? error.message : '情绪报告加载失败'
+    if (requestId === reportRequestId) reportError.value = error instanceof Error ? error.message : '情绪报告加载失败'
   } finally {
-    reportLoading.value = false
-    reportShowLoading.value = false
-    reportReady.value = true
+    if (requestId === reportRequestId) {
+      reportLoading.value = false
+      reportShowLoading.value = false
+      reportReady.value = true
+    }
   }
 }
 
@@ -411,6 +435,7 @@ watch([owner, range], () => { void loadReport(true) })
 </script>
 
 <template>
+  <page-meta :page-style="selectedDate ? 'overflow: hidden;' : ''" />
   <view class="page-shell insights-page">
     <view class="insights-head">
       <view class="insights-head__top">
@@ -470,7 +495,7 @@ watch([owner, range], () => { void loadReport(true) })
     <SegmentControl v-model="owner" :options="ownerOptions" class="owner-switch" />
 
     <view class="section-heading calendar-heading">
-      <view><text class="section-title">情绪日历</text><text class="section-desc">按月回看每一种心情</text></view>
+      <view><text class="section-title">情绪日历</text><text class="section-desc">点有表情的日期，回看当天的心情</text></view>
       <view class="timeline-link" role="button" aria-label="打开时光轴" hover-class="timeline-link--pressed" @tap="openTimeline">
         <view class="timeline-link__photos" aria-hidden="true" />
         <text>时光轴</text><AppIcon name="chevron" :size="15" color="#fff8ed" />
@@ -513,7 +538,10 @@ watch([owner, range], () => { void loadReport(true) })
             :key="index"
             class="day"
             :class="item.mood ? `day--${item.mood}` : ''"
-            :aria-label="item.day && item.mood ? `${item.day}日，${item.mood === 'happy' ? '开心' : '难过'}` : item.day ? `${item.day}日` : undefined"
+            :role="item.mood ? 'button' : undefined"
+            :hover-class="item.mood ? 'day--pressed' : 'none'"
+            :aria-label="item.mood ? `${item.day}日，${item.mood === 'happy' ? '开心' : '难过'}，查看当天心情` : item.day ? `${item.day}日` : undefined"
+            @tap="openDay(item)"
           >
             <text>{{ item.day }}</text>
             <MoodMark v-if="item.mood" :mood="item.mood" size="tiny" />
@@ -558,6 +586,8 @@ watch([owner, range], () => { void loadReport(true) })
       <text class="empty-state__title">还没有可回顾的心情</text>
       <text class="empty-state__desc">{{ store.user.isLoggedIn ? '写下第一条记录后，情绪日历会从真实数据中慢慢出现。' : '登录后可以查看你的情绪报告。' }}</text>
     </view>
+    <CalendarDaySheet v-if="selectedDate && store.user.isLoggedIn" :key="selectedDate"
+      :date="selectedDate" :owner="owner" @close="closeDay" />
     <!-- #ifdef MP-WEIXIN -->
     <canvas id="calendarShareCanvas" type="2d" class="share-calendar-canvas" />
     <!-- #endif -->
@@ -604,6 +634,7 @@ watch([owner, range], () => { void loadReport(true) })
 .stat-card { padding: 24rpx; }.stat-icon { display: flex; width: 57rpx; height: 57rpx; align-items: center; justify-content: center; border-radius: 19rpx; }.stat-icon--warm{background:#fff0e6;color:#a96858}.stat-icon--blue{background:#eaf1f7;color:#67829b}
 .stat-value,.stat-label{display:block}.stat-value{margin-top:16rpx;font-size:31rpx;font-weight:750}.stat-label{margin-top:5rpx;color:#938480;font-size:21rpx}
 .calendar-heading { margin-top: 28rpx; }
+.day--pressed { opacity: .65; transform: scale(.94); }
 .owner-switch { margin-top: 0; }
 .timeline-link {
   display: flex; flex-shrink: 0; align-items: center; gap: 12rpx;

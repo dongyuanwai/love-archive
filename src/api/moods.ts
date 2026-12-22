@@ -2,7 +2,7 @@ import type { AuthorId, Comment, MoodImage, MoodKind, MoodRecord, Visibility } f
 import { resolveAssetUrl } from '@/utils/assets'
 import { API_BASE_URL } from '@/config/env'
 import { getAccessToken } from './token'
-import { apiRequest } from './request'
+import { ApiError, apiRequest } from './request'
 
 type ApiMoodKind = 'HAPPY' | 'SAD'
 type ApiVisibility = 'PRIVATE' | 'PARTNER'
@@ -220,19 +220,68 @@ export function deleteMood(id: string): Promise<{ success: boolean }> {
 }
 
 export async function listMoods(
-  options: { page?: number; pageSize?: number; scope?: MoodListScope } = {},
+  options: { page?: number; pageSize?: number; scope?: MoodListScope; recordDate?: string } = {},
   currentUserId?: string,
 ): Promise<MoodPage> {
   const page = options.page || 1
   const pageSize = options.pageSize || 10
   const scope = options.scope || 'all'
+  const dateQuery = options.recordDate ? `&recordDate=${encodeURIComponent(options.recordDate)}` : ''
   const result = await apiRequest<MoodListResponse>({
-    path: `/moods?scope=${scope}&page=${page}&pageSize=${pageSize}`,
+    path: `/moods?scope=${scope}&page=${page}&pageSize=${pageSize}${dateQuery}`,
   })
   return {
     items: result.items.map((item) => toMoodRecord(item, currentUserId)),
     pagination: result.pagination,
   }
+}
+
+let supportsRecordDate = true
+
+export async function listDayMoods(
+  options: { scope: 'mine' | 'partner'; recordDate: string; page: number; pageSize: number },
+  currentUserId: string | undefined,
+  isActive: () => boolean,
+): Promise<{ items: MoodRecord[]; total: number; hasMore: boolean }> {
+  const { scope, recordDate } = options
+  if (supportsRecordDate) {
+    try {
+      const { items, pagination } = await listMoods(options, currentUserId)
+      if (items.every(item => item.recordDate === recordDate)) {
+        return { items, total: pagination.total, hasMore: pagination.page * pagination.pageSize < pagination.total }
+      }
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.statusCode !== 400 ||
+        !error.message.includes('property recordDate should not exist')) throw error
+    }
+    supportsRecordDate = false
+  }
+
+  // 旧接口按记录日期倒序，二分定位可能包含当天第一条记录的页。
+  if (!isActive()) return { items: [], total: 0, hasMore: false }
+  const pageSize = 50
+  const fetchPage = (page: number) => listMoods({ scope, page, pageSize }, currentUserId)
+  const items: MoodRecord[] = []
+  const lastDate = (batch: MoodPage) => batch.items[batch.items.length - 1]?.recordDate || ''
+  let batch = await fetchPage(1)
+  const pages = Math.ceil(batch.pagination.total / pageSize)
+  if (lastDate(batch) > recordDate) {
+    let start = 2
+    let end = pages
+    while (start < end && isActive()) {
+      const mid = Math.floor((start + end) / 2)
+      const probe = await fetchPage(mid)
+      if (lastDate(probe) > recordDate) start = mid + 1
+      else end = mid
+    }
+    if (start <= pages && isActive()) batch = await fetchPage(start)
+  }
+  while (isActive()) {
+    items.push(...batch.items.filter(item => item.recordDate === recordDate))
+    if (lastDate(batch) !== recordDate || batch.pagination.page >= pages) break
+    batch = await fetchPage(batch.pagination.page + 1)
+  }
+  return { items, total: items.length, hasMore: false }
 }
 
 export function getTodayMoodStatus(): Promise<TodayMoodStatus> {
