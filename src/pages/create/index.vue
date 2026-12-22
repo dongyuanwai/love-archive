@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
 import LoadingIndicator from '@/components/LoadingIndicator.vue'
+import MoodEmotionPicker from '@/components/MoodEmotionPicker.vue'
+import { usePhotoSort } from '@/utils/usePhotoSort'
 import MoodMark from '@/components/MoodMark.vue'
 import { useArchiveStore } from '@/stores/archive'
 import { useLittleThingsStore } from '@/stores/little-things'
@@ -30,6 +32,7 @@ const maxMoodImageBytes = 3 * 1024 * 1024
 const store = useArchiveStore()
 const mood = ref<MoodKind>('happy')
 const emotion = ref('愉快')
+const originalEmotion = ref<{ mood: MoodKind; word: string }>()
 const content = ref('')
 const recordDate = ref(todayString())
 const visibility = ref<Visibility>('partner')
@@ -52,16 +55,20 @@ const characterCount = computed(() => content.value.length)
 const isEditing = computed(() => Boolean(editRecordId.value))
 const remainingImageCount = computed(() => maxMoodImages - draftImages.value.length)
 const imageBusy = computed(() => draftImages.value.some((image) => ['compressing', 'uploading', 'removing'].includes(image.status)))
+const photoSort = usePhotoSort(draftImages, () => publishing.value || selectingImages.value || imageBusy.value)
+const { sorting, source: draggedIndex, settling } = photoSort
 const canPublish = computed(() => (
   content.value.trim().length > 0
   && characterCount.value <= 1000
   && !publishing.value
   && !selectingImages.value
   && !imageBusy.value
+  && !sorting.value
 ))
 const imageHint = computed(() => {
   if (publishStage.value === 'uploading') return `正在上传第 ${uploadingNumber.value} 张照片…`
   if (draftImages.value.some((image) => image.status === 'failed')) return '有照片上传失败，再次发布会从这里继续'
+  if (draftImages.value.length > 1) return '长按拖动排序，第一张是主图'
   if (isEditing.value && draftImages.value.length && draftImages.value.every((image) => image.existing)) return '可以保留、移除或继续添加照片'
   if (draftImages.value.length && draftImages.value.every((image) => image.status === 'uploaded')) return '照片已上传，保存失败也无需重复上传'
   return '最多 3 张，单张不超过 3MB'
@@ -82,6 +89,7 @@ const loadEditingMood = async () => {
     if (record.authorId !== 'me') throw new Error('你只能编辑自己发布的心情')
     mood.value = record.mood
     emotion.value = record.emotion
+    originalEmotion.value = { mood: record.mood, word: record.emotion }
     content.value = record.content
     recordDate.value = record.recordDate
     visibility.value = record.visibility
@@ -124,6 +132,7 @@ onShow(() => {
 })
 
 const chooseMood = (value: MoodKind) => {
+  if (mood.value === value) return
   mood.value = value
   emotion.value = emotionOptions[value][0] ?? ''
 }
@@ -152,7 +161,7 @@ const getFileSize = (filePath: string) => new Promise<number>((resolve, reject) 
 })
 
 const chooseImages = async () => {
-  if (selectingImages.value || publishing.value || remainingImageCount.value <= 0) return
+  if (sorting.value || selectingImages.value || publishing.value || remainingImageCount.value <= 0) return
 
   selectingImages.value = true
   try {
@@ -202,6 +211,7 @@ const chooseImages = async () => {
 }
 
 const previewImage = (index: number) => {
+  if (!photoSort.canPreview()) return
   const urls = draftImages.value.map((image) => image.filePath).filter(Boolean)
   if (!urls.length) return
   uni.previewImage({
@@ -220,7 +230,7 @@ const imageStatusLabel = (status: DraftImageStatus) => ({
 }[status])
 
 const removeImage = async (image: DraftImage) => {
-  if (publishing.value || selectingImages.value || ['compressing', 'uploading', 'removing'].includes(image.status)) return
+  if (sorting.value || publishing.value || selectingImages.value || ['compressing', 'uploading', 'removing'].includes(image.status)) return
 
   if (!image.uploadedId || image.existing) {
     draftImages.value = draftImages.value.filter((item) => item.localId !== image.localId)
@@ -320,6 +330,7 @@ const publish = async () => {
 </script>
 
 <template>
+  <page-meta :page-style="sorting ? 'overflow: hidden;' : ''" />
   <view v-if="initialLoading" class="page-shell">
     <view class="empty-state card"><LoadingIndicator text="正在打开这份心情…" /></view>
   </view>
@@ -352,9 +363,12 @@ const publish = async () => {
 
     <view class="form-section">
       <text class="form-label">更像哪一种感受？</text>
-      <view class="emotion-list">
-        <button v-for="item in emotionOptions[mood]" :key="item" class="emotion-option" :class="[`emotion-option--${mood}`, { 'emotion-option--active': emotion === item }]" @tap="emotion = item">{{ item }}</button>
-      </view>
+      <MoodEmotionPicker
+        v-model="emotion"
+        :mood="mood"
+        :options="emotionOptions[mood]"
+        :original="originalEmotion?.mood === mood ? originalEmotion.word : undefined"
+      />
     </view>
 
     <view class="writing-card card">
@@ -371,19 +385,25 @@ const publish = async () => {
         <text class="photo-card__count">{{ draftImages.length }}/{{ maxMoodImages }}</text>
       </view>
 
-      <view class="photo-grid">
+      <view class="photo-grid" :class="{ 'photo-grid--sorting': sorting }">
         <view
           v-for="(image, index) in draftImages"
           :key="image.localId"
           class="draft-photo"
-          hover-class="tap-muted"
+          :class="{ 'draft-photo--dragging': draggedIndex === index, 'draft-photo--settling': settling }"
+          :style="photoSort.style(index)"
+          @touchstart="photoSort.begin($event, index)"
+          @touchmove="photoSort.move"
+          @touchend="photoSort.finish"
+          @touchcancel="photoSort.cancel"
           role="button"
           :aria-label="`预览第 ${index + 1} 张照片`"
           @tap="previewImage(index)"
         >
           <image class="draft-photo__image" :src="image.filePath" mode="aspectFill" />
+          <text v-if="index === 0 && draftImages.length > 1 && !sorting && !imageBusy && image.status !== 'failed'" class="draft-photo__cover">主图</text>
           <view
-            v-if="['uploading', 'uploaded', 'failed', 'removing'].includes(image.status)"
+            v-if="['uploading', 'failed', 'removing'].includes(image.status)"
             class="draft-photo__status"
             :class="[`draft-photo__status--${image.status}`]"
           >
@@ -395,6 +415,7 @@ const publish = async () => {
             hover-class="tap-muted"
             role="button"
             aria-label="移除照片"
+            @touchstart.stop
             @tap.stop="removeImage(image)"
           >
             <text>×</text>
@@ -438,7 +459,7 @@ const publish = async () => {
       </view>
     </view>
 
-    <button class="primary-button publish" :class="{ 'publish--disabled': store.user.isLoggedIn && !canPublish }" :loading="publishing" :disabled="publishing || selectingImages" @tap="publish">{{ publishLabel }}</button>
+    <button class="primary-button publish" :class="{ 'publish--disabled': store.user.isLoggedIn && !canPublish }" :loading="publishing" :disabled="publishing || selectingImages || sorting" @tap="publish">{{ publishLabel }}</button>
     <text class="privacy-note"><AppIcon name="lock" :size="13" />你的私密记录不会出现在 TA 的报告里</text>
   </view>
 </template>
@@ -459,10 +480,6 @@ const publish = async () => {
 .mood-choice__desc { margin-top: 7rpx; color: #817370; font-size: 21rpx; }
 .form-section { margin-top: 42rpx; }
 .form-label { font-size: 29rpx; font-weight: 700; }
-.emotion-list { display: flex; flex-wrap: wrap; gap: 14rpx; margin-top: 18rpx; }
-.emotion-option { display: flex; min-width: 104rpx; height: 64rpx; padding: 0 22rpx; align-items: center; justify-content: center; border: 1rpx solid #eaded6; border-radius: 999rpx; background: #fff; color: #746662; font-size: 24rpx; line-height: 1; text-align: center; }
-.emotion-option--active.emotion-option--happy { border-color: #e4a177; background: #ffe7d4; color: #8e5336; font-weight: 700; }
-.emotion-option--active.emotion-option--sad { border-color: #91aeca; background: #e5eef6; color: #536f89; font-weight: 700; }
 .writing-card { margin-top: 30rpx; padding: 28rpx; }
 .writing-card__input { width: 100%; min-height: 280rpx; color: #453a37; font-size: 29rpx; line-height: 1.75; }
 .writing-card__meta { display: flex; justify-content: space-between; color: #a0928e; font-size: 21rpx; }
@@ -477,9 +494,13 @@ const publish = async () => {
 .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14rpx; margin-top: 22rpx; }
 .draft-photo, .photo-add { position: relative; display: flex; height: 176rpx; overflow: hidden; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 21rpx; }
 .draft-photo { background: #f4e9e3; }
+.photo-grid--sorting .draft-photo { transition: transform .16s ease-out; }
+.photo-grid--sorting .draft-photo--dragging { z-index: 2; }
+.photo-grid--sorting .draft-photo--dragging:not(.draft-photo--settling) { transition: none; box-shadow: 0 14rpx 34rpx rgba(69,41,33,.27); }
+.photo-grid--sorting .draft-photo__remove { opacity: 0; }
+.draft-photo__cover { position: absolute; bottom: 10rpx; left: 10rpx; padding: 4rpx 14rpx; border-radius: 99rpx; background: rgba(58,37,30,.7); color: #fff; font-size: 20rpx; font-weight: 600; }
 .draft-photo__image { display: block; width: 100%; height: 100%; }
 .draft-photo__status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(61, 48, 45, .48); color: #fff; font-size: 20rpx; font-weight: 650; }
-.draft-photo__status--uploaded { inset: auto auto 9rpx 9rpx; min-height: 38rpx; padding: 0 12rpx; border-radius: 999rpx; background: rgba(63, 96, 72, .82); font-size: 18rpx; }
 .draft-photo__status--failed { background: rgba(139, 67, 59, .66); }
 .draft-photo__remove { position: absolute; top: 8rpx; right: 8rpx; display: flex; width: 42rpx; height: 42rpx; align-items: center; justify-content: center; border-radius: 50%; background: rgba(55, 43, 40, .72); color: #fff; font-size: 32rpx; line-height: 1; }
 .draft-photo__remove text { transform: translateY(-1rpx); }

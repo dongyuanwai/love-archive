@@ -1,28 +1,38 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { onReachBottom, onShow } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
 import SegmentControl from '@/components/SegmentControl.vue'
+import FeedbackHistory from '@/components/FeedbackHistory.vue'
+import { useFeedbackStore } from '@/stores/feedback'
 import { submitSuggestion } from '@/api/suggestions'
-import type { SuggestionType } from '@/api/suggestions'
 import { useAppShare } from '@/utils/share'
 
 useAppShare()
 
 const MAX_LENGTH = 1000
 const ADMIN_WECHAT_ID = 'dzy0360'
-const type = ref<SuggestionType>('ISSUE')
+const feedback = useFeedbackStore()
+const tab = ref('write')
+const tabs = computed(() => [
+  { label: '反馈与建议', value: 'write' },
+  { label: '我的反馈', value: 'history', unread: feedback.hasUnread },
+])
 const content = ref('')
 const submitting = ref(false)
-const typeOptions: { label: string; value: SuggestionType }[] = [
-  { label: '问题反馈', value: 'ISSUE' },
-  { label: '建议', value: 'SUGGESTION' },
-]
 const trimmedContent = computed(() => content.value.trim())
 const canSubmit = computed(() => trimmedContent.value.length > 0 && !submitting.value)
-const isIssue = computed(() => type.value === 'ISSUE')
-const inputPlaceholder = computed(() => isIssue.value
-  ? '请描述你遇到的问题，以及当时进行了什么操作……'
-  : '有什么希望我们改进的？')
+
+watch(tab, value => {
+  if (value === 'history') feedback.load(true)
+  uni.pageScrollTo({ scrollTop: 0, duration: 0 })
+})
+onShow(() => {
+  if (tab.value === 'history') feedback.load(true)
+})
+onReachBottom(() => {
+  if (tab.value === 'history') feedback.load()
+})
 
 const submit = async () => {
   if (submitting.value) return
@@ -33,14 +43,11 @@ const submit = async () => {
 
   submitting.value = true
   try {
-    await submitSuggestion(type.value, trimmedContent.value)
+    await submitSuggestion(trimmedContent.value)
     content.value = ''
-    uni.showToast({
-      title: isIssue.value ? '问题反馈已收到，谢谢你告诉我们' : '谢谢你的建议，我们已经好好收到了',
-      icon: 'none',
-      duration: 1600,
-    })
-    setTimeout(() => uni.navigateBack(), 1600)
+    if (tab.value === 'history') feedback.load(true)
+    else tab.value = 'history'
+    uni.showToast({ title: '反馈已送出', icon: 'success' })
   } catch (error) {
     uni.showToast({
       title: error instanceof Error ? error.message : '内容提交失败，请稍后再试',
@@ -70,57 +77,64 @@ const copyAdminWechat = () => {
     <view class="suggestion-head">
       <view class="suggestion-head__icon"><AppIcon name="feedback" :size="27" /></view>
       <text class="eyebrow">A NOTE FOR US</text>
-      <text class="suggestion-head__title">告诉我们你的想法</text>
-      <text class="suggestion-head__desc">无论是遇到的问题，还是期待的改变，我们都会认真收下。</text>
+      <text class="suggestion-head__title">{{ tab === 'history' ? '你的留言与回信' : '告诉我们你的想法' }}</text>
+      <text class="suggestion-head__desc">{{ tab === 'history' ? '你写下的每一条，我们都会认真读。' : '遇到的问题，期待的改变，都可以写在这里。' }}</text>
     </view>
 
     <view class="type-section">
-      <text class="type-section__label">你想告诉我们什么？</text>
-      <SegmentControl v-model="type" :options="typeOptions" />
+      <SegmentControl v-model="tab" :options="tabs" />
     </view>
 
-    <view class="suggestion-card card">
-      <textarea
-        v-model="content"
-        class="suggestion-input"
-        :maxlength="MAX_LENGTH"
-        :aria-label="isIssue ? '问题反馈内容' : '建议内容'"
-        :placeholder="inputPlaceholder"
-        placeholder-class="suggestion-placeholder"
-        confirm-type="done"
-      />
-      <view class="suggestion-meta">
-        <text>{{ isIssue ? '尽量描述具体的操作和现象' : '只需要写下你的真实想法' }}</text>
-        <text>{{ content.length }}/{{ MAX_LENGTH }}</text>
-      </view>
-    </view>
-
-    <view class="privacy-note">
-      <AppIcon name="lock" :size="17" />
-      <text>提交内容仅用于产品改进，你的对象无法看到</text>
-    </view>
-
-    <button
-      class="submit-button"
-      :class="{ 'submit-button--disabled': !canSubmit }"
-      :disabled="!canSubmit"
-      :loading="submitting"
-      @tap="submit"
-    >
-      {{ submitting ? '正在送出…' : isIssue ? '提交问题反馈' : '送出建议' }}
-    </button>
-
-    <view class="contact-section">
-      <text class="contact-section__label">需要进一步沟通？</text>
-      <view class="contact-card card" hover-class="contact-card--pressed" @tap="copyAdminWechat">
-        <view class="contact-card__icon"><AppIcon name="comment" :size="23" /></view>
-        <view class="contact-card__copy">
-          <text class="contact-card__title">联系管理员</text>
-          <text class="contact-card__desc">点击复制微信号，前往微信搜索添加</text>
+    <template v-if="tab === 'history'">
+      <FeedbackHistory v-if="feedback.notes.length || (!feedback.failed && !feedback.loading)" :notes="feedback.notes" @seen="feedback.seen" />
+      <view v-if="feedback.loading" class="history-footer">正在加载…</view>
+      <view v-else-if="feedback.failed" class="history-footer" role="button" @tap="feedback.load(!feedback.notes.length)">加载失败，点此重试</view>
+    </template>
+    <template v-else>
+      <view class="suggestion-card card">
+        <textarea
+          v-model="content"
+          class="suggestion-input"
+          :maxlength="MAX_LENGTH"
+          aria-label="反馈与建议内容"
+          placeholder="哪里用着不顺手？有什么希望我们加上的小功能？"
+          :disabled="submitting"
+          placeholder-class="suggestion-placeholder"
+          confirm-type="return"
+        />
+        <view class="suggestion-meta">
+          <text>只需要写下你的真实想法</text>
+          <text>{{ content.length }}/{{ MAX_LENGTH }}</text>
         </view>
-        <view class="contact-card__action">复制</view>
       </view>
-    </view>
+
+      <view class="privacy-note">
+        <AppIcon name="lock" :size="17" />
+        <text>提交内容仅用于产品改进，你的对象无法看到</text>
+      </view>
+
+      <button
+        class="submit-button"
+        :class="{ 'submit-button--disabled': !canSubmit }"
+        :disabled="!canSubmit"
+        :loading="submitting"
+        @tap="submit"
+      >
+        {{ submitting ? '正在送出…' : '提交反馈' }}
+      </button>
+
+      <view class="contact-section">
+        <text class="contact-section__label">需要进一步沟通？</text>
+        <view class="contact-card card" hover-class="contact-card--pressed" @tap="copyAdminWechat">
+          <view class="contact-card__icon"><AppIcon name="comment" :size="23" /></view>
+          <view class="contact-card__copy">
+            <text class="contact-card__title">联系管理员</text>
+            <text class="contact-card__desc">点击复制微信号，前往微信搜索添加</text>
+          </view>
+          <view class="contact-card__action">复制</view>
+        </view>
+      </view>
+    </template>
   </view>
 </template>
 
@@ -159,12 +173,11 @@ const copyAdminWechat = () => {
   margin-bottom: 22rpx;
 }
 
-.type-section__label {
-  display: block;
-  margin: 0 2rpx 12rpx;
-  color: #665956;
-  font-size: 23rpx;
-  font-weight: 700;
+.history-footer {
+  padding: 26rpx 0;
+  color: #89726b;
+  font-size: 22rpx;
+  text-align: center;
 }
 
 .suggestion-head__title {

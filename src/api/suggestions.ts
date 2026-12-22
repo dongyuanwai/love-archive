@@ -10,12 +10,18 @@ export interface SuggestionSubmitResult {
   createdAt: string
 }
 
-export interface SuggestionListItem {
+export interface FeedbackNote {
   id: string
-  type: SuggestionType
   content: string
-  appVersion: string | null
   createdAt: string
+  reply: string | null
+  repliedAt: string | null
+  readAt?: string | null
+}
+
+export interface SuggestionListItem extends FeedbackNote {
+  type: SuggestionType
+  appVersion: string | null
   user: {
     id: string
     nickname: string
@@ -34,15 +40,42 @@ interface SuggestionListQuery {
   limit?: number
 }
 
-export function submitSuggestion(type: SuggestionType, content: string): Promise<SuggestionSubmitResult> {
+export function submitSuggestion(content: string): Promise<SuggestionSubmitResult> {
   return apiRequest<SuggestionSubmitResult>({
     path: '/suggestions',
     method: 'POST',
     data: {
-      type,
       content: content.trim(),
       appVersion: APP_VERSION,
     },
+  })
+}
+
+export function getMySuggestions(cursor?: string) {
+  return apiRequest<{ items: FeedbackNote[]; nextCursor: string | null; hasUnreadFeedback: boolean }>({
+    path: '/suggestions/mine',
+    data: { ...(cursor ? { cursor } : {}), limit: 20 },
+  })
+}
+
+export interface ReplyVersion {
+  id: string
+  repliedAt: string
+}
+
+export function replySuggestion(id: string, reply: string) {
+  return apiRequest<ReplyVersion & { reply: string }>({
+    path: `/suggestions/${id}/reply`,
+    method: 'PATCH',
+    data: { reply: reply.trim() },
+  })
+}
+
+export function markFeedbackRead(items: ReplyVersion[]) {
+  return apiRequest<{ count: number; hasUnreadFeedback: boolean }>({
+    path: '/suggestions/read',
+    method: 'PATCH',
+    data: { items },
   })
 }
 

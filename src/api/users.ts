@@ -11,6 +11,7 @@ export interface MyProfile {
   moodCount?: number
   status?: 'ACTIVE' | 'DISABLED'
   canManageSuggestions?: boolean
+  hasUnreadFeedback?: boolean
 }
 
 export function getMyProfile(): Promise<MyProfile> {

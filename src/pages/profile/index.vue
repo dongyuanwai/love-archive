@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import AppIcon from '@/components/AppIcon.vue'
 import { useArchiveStore } from '@/stores/archive'
+import { useFeedbackStore } from '@/stores/feedback'
 import { getMyProfile } from '@/api/users'
 import { getCurrentRelationship } from '@/api/relationships'
 import { logoutWechat } from '@/api/auth'
@@ -12,6 +13,7 @@ import { useAppShare } from '@/utils/share'
 useAppShare()
 
 const store = useArchiveStore()
+const feedback = useFeedbackStore()
 const profileLoading = ref(store.user.isLoggedIn)
 const profileReady = ref(false)
 const logoutLoading = ref(false)
@@ -31,6 +33,7 @@ onShow(async () => {
       store.setCurrentRelationship(relationship)
       moodCount.value = profile.moodCount || 0
       canManageSuggestions.value = Boolean(profile.canManageSuggestions)
+      feedback.hasUnread = Boolean(profile.hasUnreadFeedback)
     } catch (error) {
       uni.showToast({ title: error instanceof Error ? error.message : '个人资料加载失败', icon: 'none' })
     } finally {
@@ -41,6 +44,7 @@ onShow(async () => {
   }
   profileLoading.value = false
   profileReady.value = false
+  canManageSuggestions.value = false
 })
 
 const openItem = (item: { path: string }) => uni.navigateTo({ url: item.path })
@@ -157,8 +161,9 @@ const logout = () => {
         <view class="menu-icon"><AppIcon name="feedback" :size="22" /></view>
         <view class="menu-copy">
           <text class="menu-label">意见与建议</text>
-          <text class="menu-desc">你的想法，会让爱恋存档变得更好</text>
+          <text class="menu-desc">{{ feedback.hasUnread ? '开发者回复了你的反馈，点这里查看' : '你的想法，会让爱恋存档变得更好' }}</text>
         </view>
+        <view v-if="feedback.hasUnread" class="feedback-dot" aria-label="有新回复" />
         <AppIcon name="chevron" :size="18" color="#a69591" />
       </button>
       <button v-if="canManageSuggestions" class="menu-row menu-row--border" @tap="goSuggestionManagement">
@@ -186,6 +191,7 @@ const logout = () => {
 </template>
 
 <style scoped lang="scss">
+.feedback-dot { flex: none; width: 15rpx; height: 15rpx; margin-right: 10rpx; border-radius: 50%; background: #ed5149; }
 .profile-page { padding-bottom: calc(184rpx + env(safe-area-inset-bottom)); }
 .profile-head { padding: 12rpx 2rpx 38rpx; }.profile-head__title{display:block;margin-top:18rpx;font-size:46rpx;font-weight:750}
 .login-action{display:flex;min-height:64rpx;margin-left:14rpx;padding:0 22rpx;align-items:center;justify-content:center;border-radius:20rpx;background:#fff0e8;color:#a45d52;font-size:22rpx;font-weight:700;line-height:1}

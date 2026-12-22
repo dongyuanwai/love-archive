@@ -1,8 +1,9 @@
 import { getAccessToken } from '@/api/token'
+import { sessionStorageKey } from '@/config/env'
 
 export type LoginTarget = 'archive' | 'create' | 'anniversary' | 'anniversaryEdit' | 'insights' | 'profile' | 'binding' | 'suggestion' | 'suggestionAdmin'
 
-const userStorageKey = 'love-archive:test-new-user'
+const userStorageKey = sessionStorageKey('love-archive:test-new-user')
 
 const protectedRouteTargets: Record<string, LoginTarget> = {
   '/pages/insights/timeline': 'insights',
