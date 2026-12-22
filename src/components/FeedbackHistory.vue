@@ -8,9 +8,11 @@ type HistoryItem = FeedbackNote & Partial<Pick<SuggestionListItem, 'user'>>
 const props = defineProps<{ notes: HistoryItem[]; admin?: boolean }>()
 const emit = defineEmits<{
   seen: [item: ReplyVersion]
+  'editor-change': [open: boolean]
   replied: [item: ReplyVersion & { reply: string }]
 }>()
 const editing = ref<FeedbackNote | null>(null)
+watch(editing, note => emit('editor-change', !!note))
 const draft = ref('')
 const saving = ref(false)
 const canSave = computed(() => !saving.value && Boolean(draft.value.trim()) && draft.value.trim() !== editing.value?.reply)
@@ -87,8 +89,9 @@ onUnmounted(disconnect)
       <text class="empty-state__title">还没有留言</text>
       <text class="empty-state__desc">在「反馈与建议」写下你的想法，之后就能在这里看回信。</text>
     </view>
-    <view v-if="editing" class="backdrop" @touchmove.stop.prevent @tap="close">
-      <view class="editor" @tap.stop>
+    <view v-if="editing" class="editor-layer">
+      <view class="backdrop" @touchmove.stop.prevent @tap="close" />
+      <view class="editor">
         <text class="editor-title">{{ editing.reply ? '修改回复' : '回复反馈' }}</text>
         <text class="quote">{{ editing.content }}</text>
         <textarea v-model="draft" :disabled="saving" class="reply-input" placeholder="写一封回信…" confirm-type="return" :maxlength="1000" :cursor-spacing="28" />
@@ -122,11 +125,12 @@ onUnmounted(disconnect)
 .letter .message { margin-top: 10rpx; font-size: 26rpx; color: #704d44; }
 .edit { flex: none; gap: 6rpx; min-height: 58rpx; margin-left: 14rpx; padding: 0 18rpx; border-radius: 30rpx; background: #fff0e9; font-size: 23rpx; color: #a05043; font-weight: 600; }
 .pressed { opacity: .65; }
-.backdrop { position: fixed; z-index: 10; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: rgba(51, 30, 24, .38); }
-.editor { width: 90%; padding: 36rpx 30rpx 30rpx; border-radius: 32rpx; background: #fffbf8; }
+.editor-layer { position: fixed; z-index: 10; inset: 0; display: flex; align-items: center; justify-content: center; }
+.backdrop { position: absolute; inset: 0; background: rgba(51, 30, 24, .38); }
+.editor { position: relative; width: 90%; padding: 36rpx 30rpx 30rpx; border-radius: 32rpx; background: #fffbf8; }
 .editor-title { display: block; text-align: center; font-size: 32rpx; font-weight: 700; }
 .quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; word-break: break-all; margin: 24rpx 0; color: #806b63; font-size: 25rpx; }
-.reply-input { display: block; width: 100%; height: 26vh; padding: 22rpx; border: 1rpx solid #efdcd5; border-radius: 20rpx; background: #fff; line-height: 1.6; }
+.reply-input { display: block; width: 100%; height: 26vh; padding: 22rpx; border: 1rpx solid #efdcd5; border-radius: 20rpx; background: #fff; line-height: 1.6; overscroll-behavior-y: contain; }
 .reply-input:focus { outline: 2rpx solid #c56757; }
 .actions { margin-top: 28rpx; gap: 20rpx; }
 .actions button { flex: 1; min-height: 84rpx; font-size: 28rpx; }

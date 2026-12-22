@@ -11,6 +11,7 @@ import { useAppShare } from '@/utils/share'
 useAppShare()
 
 const items = ref<SuggestionListItem[]>([])
+const replyOpen = ref(false)
 const failed = ref(false)
 const updateReply = (reply: ReplyVersion & { reply: string }) => {
   const item = items.value.find(row => row.id === reply.id)
@@ -60,6 +61,7 @@ onReachBottom(() => load(false))
 </script>
 
 <template>
+  <page-meta :page-style="replyOpen ? 'overflow: hidden;' : ''" />
   <view class="page-shell feedback-list-page">
     <view v-if="loading && !items.length" class="feedback-list" aria-label="正在加载反馈列表">
       <view v-for="index in 3" :key="index" class="feedback-card card feedback-skeleton">
@@ -70,7 +72,7 @@ onReachBottom(() => load(false))
     </view>
 
     <view v-else-if="items.length" class="feedback-list">
-      <FeedbackHistory :notes="items" admin @replied="updateReply" />
+      <FeedbackHistory :notes="items" admin @editor-change="replyOpen = $event" @replied="updateReply" />
       <view class="list-footer">
         <text v-if="loadingMore">正在加载更多…</text>
         <text v-else-if="failed" @tap="load()">加载失败，点此重试</text>
